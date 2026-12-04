@@ -117,6 +117,13 @@ internal sealed class FakeDisk : IVolumeSystem
         return this;
     }
 
+    public FakeDisk FolderIndex(string relative, params (long Lcn, long Clusters)[] runs)
+    {
+        File(relative, runs);
+        _entries[Path.Join(Root, relative)] = (true, false, 0, Now);
+        return this;
+    }
+
     public FakeDisk Link(string relative)
     {
         _entries[Path.Join(Root, relative)] = (true, true, 0, Now);

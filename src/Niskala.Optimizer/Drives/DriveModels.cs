@@ -37,6 +37,7 @@ public enum ClusterState : byte
     System,
     MftReserved,
     Compressed,
+    Folder,
 }
 
 public sealed record DriveVolume(

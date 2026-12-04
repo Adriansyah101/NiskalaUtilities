@@ -92,7 +92,7 @@ public sealed partial class Strings
         string failed = state.Error != 0
             ? T($" The schedule could not be changed (error 0x{state.Error:X8}).", $" Jadwal tidak dapat diubah (galat 0x{state.Error:X8}).")
             : string.Empty;
-        return state.Schedule == MaintenanceSchedule.Off ? text + failed : $"{text} {ScheduleGuard}{failed}";
+        return state.Schedule == MaintenanceSchedule.Off ? text + failed : $"{text} {ScheduleGuard} {SchedulePolicyText(state.Rules)}{failed}";
     }
 
     public string ProtocolName(HealthProtocol protocol) => protocol switch

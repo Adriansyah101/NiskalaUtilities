@@ -192,7 +192,7 @@ public sealed class DriveToolsTests
     public void The_queue_is_planned_by_the_optimizer_so_ssds_keep_the_trim_only_guard()
     {
         string model = Repo.Read("src", "Niskala.UI", "ViewModels", "DriveOptimizerViewModel.cs");
-        Assert.Contains("DriveQueue.Plan(rows.Select(r => r.Volume), kind, Mode)", model, StringComparison.Ordinal);
+        Assert.Contains("DriveQueue.Plan(rows.Select(r => r.Volume), kind, volume => StrategyPicker.ModeOf(QueueMethod(volume)))", model, StringComparison.Ordinal);
         Assert.Contains("new DriveQueueRunner(_optimizer.Value).RunAsync(steps, new QueueSink(this), token)", model, StringComparison.Ordinal);
         Assert.Contains("if (IsRunning || Selected?.Volume.CanRelocate != true)", model, StringComparison.Ordinal);
         Assert.Contains("_loader.Value.ProbeAllAsync(volumes, update => _services.Post(() => ApplyProbe(ask, update)), token)", model, StringComparison.Ordinal);

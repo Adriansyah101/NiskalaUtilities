@@ -14,6 +14,9 @@ internal static class Pickers
     public static string? RepairImage() =>
         FileDialogNative.PickFile(Owner, Strings.Current.PickRepairSourceTitle, [(Strings.Current.WindowsImages, "*.wim;*.esd")]);
 
+    public static SavedFile? Report(string fileName) =>
+        FileDialogNative.PickSaveFile(Owner, Strings.Current.SaveReportTitle, fileName, [(Strings.Current.ReportHtmlFiles, "*.html", "html"), (Strings.Current.ReportJsonFiles, "*.json", "json")]);
+
     public static string? ProgramOrShortcut() =>
         FileDialogNative.PickFileOrShortcut(Owner, Strings.Current.PickTargetTitle, [(Strings.Current.ProgramsAndShortcuts, "*.exe;*.lnk;*.url")]);
 }

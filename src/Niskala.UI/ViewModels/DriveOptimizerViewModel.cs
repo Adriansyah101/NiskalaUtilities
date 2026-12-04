@@ -4,9 +4,11 @@ using CommunityToolkit.Mvvm.Input;
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
+using Niskala.Core.Safety;
 using Niskala.Host;
 using Niskala.Optimizer.Drives;
 using Niskala.UI.Services;
+using Niskala.Updater;
 
 namespace Niskala.UI.ViewModels;
 
@@ -67,6 +69,10 @@ public sealed partial class DriveRow : ObservableObject
 
     public bool HasWarning => Health?.Status == HealthStatus.Warning;
 
+    public bool ShowHealthBadge => ShowsHealthBadge(IsBusy, Probe, HasWarning);
+
+    public bool ShowStatusText => !ShowHealthBadge;
+
     public string Status => StatusText(Strings.Current, IsBusy, Probe, HasWarning, Summary is not null);
 
     public string LastAnalysis => AnalyzedAt is { } when ? Format.When(when) : Strings.Current.NoValue;
@@ -86,6 +92,8 @@ public sealed partial class DriveRow : ObservableObject
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
+
+    public static bool ShowsHealthBadge(bool busy, ProbeState probe, bool warning) => warning && !busy && probe == ProbeState.Ready;
 
     public static string StatusText(Strings strings, bool busy, ProbeState probe, bool warning, bool analyzed)
     {
@@ -134,7 +142,7 @@ public sealed partial class DriveRow : ObservableObject
 
     partial void OnIsQueuedChanged(bool value) => _queued?.Invoke();
 
-    partial void OnIsBusyChanged(bool value) => OnPropertyChanged(nameof(Status));
+    partial void OnIsBusyChanged(bool value) => Relabel();
 }
 
 public sealed partial class FragmentRow : ObservableObject
@@ -203,6 +211,42 @@ public sealed class StrategyRow
     public string ApplyText => Strings.Current.GuideChoose;
 
     public RelayCommand Apply { get; }
+}
+
+public sealed class MethodRow
+{
+    internal MethodRow(MethodOption option, bool chosen, Action<DriveMethod> choose)
+    {
+        Option = option;
+        IsChosen = chosen;
+        Choose = new RelayCommand(() => choose(option.Method));
+    }
+
+    public MethodOption Option { get; }
+
+    public DriveMethod Method => Option.Method;
+
+    public bool IsChosen { get; }
+
+    public string Title => Strings.Current.MethodName(Method);
+
+    public string Hint => Strings.Current.MethodHint(Method);
+
+    public string Note => Strings.Current.MethodNoteText(Option.Note);
+
+    public bool HasNote => Option.Note != MethodNote.None;
+
+    public string BadgeText => Strings.Current.BadgeName(Option.Badge);
+
+    public bool IsRecommended => Option.Badge == MethodBadge.Recommended;
+
+    public bool IsSuitable => Option.Badge == MethodBadge.Suitable;
+
+    public bool IsNotAdvisable => Option.Badge == MethodBadge.NotAdvisable;
+
+    public string AccessibleName => $"{Title}, {BadgeText}";
+
+    public RelayCommand Choose { get; }
 }
 
 public sealed class AttributeRow(AtaAttribute attribute)
@@ -291,6 +335,8 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
 
     public event Action? MapChanged;
 
+    public event Action? MethodPicked;
+
     public Strings S => Strings.Current;
 
     public DriveRowCollection Drives { get; } = [];
@@ -307,7 +353,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
 
     public OccupantRowCollection Occupants { get; } = [];
 
-    public TextList Modes => [S.ModeName(DefragMode.Quick), S.ModeName(DefragMode.Consolidate), S.ModeName(DefragMode.FullZone)];
+    public MethodRowCollection Methods { get; } = [];
 
     public TextList Schedules => [S.ScheduleName(MaintenanceSchedule.Off), S.ScheduleName(MaintenanceSchedule.Weekly), S.ScheduleName(MaintenanceSchedule.Monthly), S.ScheduleName(MaintenanceSchedule.WhenIdle)];
 
@@ -316,16 +362,24 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
     public bool CanSchedule { get; } = ScheduledMaintenance.CanSchedule(Environment.ProcessPath, ScheduledMaintenance.InstalledRoots());
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsHdd), nameof(IsSsd), nameof(ShowModes), nameof(PrimaryText), nameof(SelectedTitle), nameof(SelectedFacts), nameof(HasSelection), nameof(ShowSsdNote), nameof(CanPrimary), nameof(CanDefragCheckedNow), nameof(CanAnalyzeNow), nameof(CanApplyGuideNow))]
+    [NotifyPropertyChangedFor(nameof(IsHdd), nameof(IsSsd), nameof(ShowModes), nameof(PrimaryText), nameof(SelectedTitle), nameof(SelectedFacts), nameof(HasSelection), nameof(ShowSsdNote), nameof(CanPrimary), nameof(CanDefragCheckedNow), nameof(CanAnalyzeNow), nameof(CanApplyGuideNow), nameof(CanPick), nameof(CanSaveReport), nameof(ShowHealthBanner), nameof(HealthBannerText))]
     [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand), nameof(OptimizeCommand), nameof(DefragCheckedCommand), nameof(ApplyGuideCommand))]
     public partial DriveRow? Selected { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ModeHint))]
-    public partial int ModeIndex { get; set; }
+    public partial bool IsAutoSelect { get; set; } = true;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanPrimary), nameof(CanDefragCheckedNow), nameof(CanQueueNow), nameof(CanAnalyzeNow), nameof(CanApplyGuideNow))]
+    public partial DriveMethod ChosenMethod { get; set; }
+
+    [ObservableProperty]
+    public partial bool ScheduleAcOnly { get; set; } = SchedulePolicy.Default.AcPowerOnly;
+
+    [ObservableProperty]
+    public partial double ScheduleThreshold { get; set; } = SchedulePolicy.DefaultMinFragmentedPercent;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsIdle), nameof(CanPrimary), nameof(CanDefragCheckedNow), nameof(CanQueueNow), nameof(CanAnalyzeNow), nameof(CanApplyGuideNow), nameof(CanPick), nameof(CanSaveReport))]
     [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand), nameof(OptimizeCommand), nameof(DefragCheckedCommand), nameof(CancelCommand), nameof(RefreshCommand), nameof(AnalyzeQueueCommand), nameof(OptimizeQueueCommand), nameof(ApplyGuideCommand))]
     public partial bool IsRunning { get; set; }
 
@@ -440,6 +494,28 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
 
     public bool CanChangeSchedule => CanSchedule && _scheduleLoaded && !IsScheduleBusy;
 
+    public bool CanPick => !IsRunning && HasSelection;
+
+    public bool CanSaveReport => !IsRunning && HasSelection;
+
+    public bool ShowHealthBanner => Selected?.HasWarning == true;
+
+    public string HealthBannerText => Selected is { HasWarning: true, Health: { } health } row ? S.HealthBanner(row.Name, health.Warnings) : string.Empty;
+
+    public MethodSelection Selection => new(IsAutoSelect, ChosenMethod);
+
+    public DriveMethod EffectiveMethod => Selected is { } row ? Selection.For(row.Volume, row.Summary) : ChosenMethod;
+
+    public bool PrimaryMovesClusters => StrategyPicker.Relocates(EffectiveMethod);
+
+    public string AutoNow => Selected is { Probe: ProbeState.Ready } row ? S.PickerAutoNow(StrategyPicker.AutoMethod(row.Volume, row.Summary)) : S.PickerAutoHint;
+
+    public string PickerWarning => Selected is { Probe: ProbeState.Ready } row ? WarningFor(S, row.Volume, row.Summary, Selection) : string.Empty;
+
+    public string ReportFileName => Selected is { } row ? S.ReportFileName(row.Name, DateTimeOffset.Now) : string.Empty;
+
+    public SchedulePolicy Policy => PolicyOf(ScheduleAcOnly, ScheduleThreshold);
+
     public bool HasSelection => Selected is not null;
 
     public bool HasQueue => QueuedCount > 0;
@@ -484,11 +560,11 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
 
     public string ReclaimGoalName => S.GoalName(StrategyGoal.ReclaimSpace);
 
-    public DefragMode Mode => (DefragMode)Math.Clamp(ModeIndex, (int)DefragMode.Quick, (int)DefragMode.FullZone);
+    public DefragMode Mode => StrategyPicker.ModeOf(StrategyPicker.Relocates(EffectiveMethod) ? EffectiveMethod : DriveMethod.Quick);
 
     public string ModeHint => S.ModeHint(Mode);
 
-    public string PrimaryText => PrimaryLabel(S, Selected?.Volume);
+    public string PrimaryText => PrimaryLabel(S, Selected?.Volume, Selected?.Summary, Selection);
 
     public string PercentText => FormatPercent(Percent);
 
@@ -504,11 +580,38 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
 
     public bool GuideMovesClusters => Selected?.Volume.CanRelocate == true;
 
-    public static string PrimaryLabel(Strings strings, DriveVolume? volume)
+    public static string PrimaryLabel(Strings strings, DriveVolume? volume, DriveSummary? summary, MethodSelection selection)
     {
         ArgumentNullException.ThrowIfNull(strings);
-        return strings.ActionName(volume?.DefaultAction == DriveAction.Trim ? DriveAction.Trim : DriveAction.Defragment);
+        if (volume is null)
+        {
+            return strings.ActionName(DriveAction.Defragment);
+        }
+
+        if (selection.Auto && volume.DefaultAction == DriveAction.AnalyzeOnly)
+        {
+            return strings.ActionName(DriveAction.AnalyzeOnly);
+        }
+
+        return strings.PickerPrimary(selection.Auto, selection.For(volume, summary));
     }
+
+    public static string WarningFor(Strings strings, DriveVolume? volume, DriveSummary? summary, MethodSelection selection)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        if (volume is null || (selection.Auto && volume.DefaultAction == DriveAction.AnalyzeOnly))
+        {
+            return string.Empty;
+        }
+
+        MethodOption option = StrategyPicker.Evaluate(selection.For(volume, summary), volume, summary);
+        return option.Badge != MethodBadge.NotAdvisable ? string.Empty
+            : option.CanRun ? strings.PickerCaution(option.Note)
+            : strings.PickerLocked(option.Note);
+    }
+
+    public static SchedulePolicy PolicyOf(bool acOnly, double threshold) =>
+        new SchedulePolicy(acOnly, double.IsFinite(threshold) ? (int)Math.Round(threshold) : SchedulePolicy.DefaultMinFragmentedPercent).Normalized();
 
     public static string AnalyzeLabel(Strings strings, bool analyzed)
     {
@@ -586,12 +689,80 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
         Tab = TabFor(newValue?.IsHdd == true, Tab);
         ShowAnalysis(resetGoal: true);
         ShowSelectedHealth();
+        PickerChanged();
     }
 
-    partial void OnModeIndexChanged(int value)
+    partial void OnIsAutoSelectChanged(bool value) => MethodChanged();
+
+    partial void OnChosenMethodChanged(DriveMethod value) => MethodChanged();
+
+    partial void OnScheduleAcOnlyChanged(bool value) => PolicyChanged();
+
+    partial void OnScheduleThresholdChanged(double value) => PolicyChanged();
+
+    private void MethodChanged()
     {
-        GuideGoal = StrategyGuide.GoalFor(Mode);
+        if (StrategyPicker.Relocates(EffectiveMethod))
+        {
+            GuideGoal = StrategyGuide.GoalFor(Mode);
+        }
+
+        PickerChanged();
         ShowGuide(resetGoal: false);
+    }
+
+    private void PickerChanged()
+    {
+        Methods.Clear();
+        if (Selected is { } row)
+        {
+            DriveMethod chosen = EffectiveMethod;
+            foreach (MethodOption option in StrategyPicker.Evaluate(row.Volume, row.Summary))
+            {
+                Methods.Add(new MethodRow(option, !IsAutoSelect && option.Method == chosen, ChooseMethod));
+            }
+        }
+
+        foreach (string name in (string[])[nameof(PrimaryText), nameof(PickerWarning), nameof(AutoNow), nameof(CanPrimary), nameof(ModeHint), nameof(PrimaryMovesClusters), nameof(EffectiveMethod)])
+        {
+            OnPropertyChanged(name);
+        }
+
+        OptimizeCommand.NotifyCanExecuteChanged();
+    }
+
+    public void ChooseMethod(DriveMethod method)
+    {
+        if (IsRunning)
+        {
+            return;
+        }
+
+        bool changed = IsAutoSelect || ChosenMethod != method;
+        ChosenMethod = method;
+        IsAutoSelect = false;
+        if (!changed)
+        {
+            PickerChanged();
+        }
+
+        MethodPicked?.Invoke();
+    }
+
+    private void PolicyChanged()
+    {
+        if (_scheduleSync || !_scheduleLoaded)
+        {
+            return;
+        }
+
+        if (_schedule.Schedule == MaintenanceSchedule.Off)
+        {
+            ShowSchedule(_schedule with { Policy = Policy });
+            return;
+        }
+
+        _ = ApplyScheduleAsync(_schedule.Schedule);
     }
 
     partial void OnIsGuideOpenChanged(bool value) => ShowGuide(resetGoal: true);
@@ -707,7 +878,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
 
     private void SelectionUpdated()
     {
-        foreach (string name in (string[])[nameof(IsHdd), nameof(IsSsd), nameof(ShowModes), nameof(PrimaryText), nameof(SelectedTitle), nameof(SelectedFacts), nameof(ShowSsdNote), nameof(CanPrimary), nameof(CanDefragCheckedNow), nameof(CanAnalyzeNow), nameof(CanApplyGuideNow)])
+        foreach (string name in (string[])[nameof(IsHdd), nameof(IsSsd), nameof(ShowModes), nameof(PrimaryText), nameof(SelectedTitle), nameof(SelectedFacts), nameof(ShowSsdNote), nameof(CanPrimary), nameof(CanDefragCheckedNow), nameof(CanAnalyzeNow), nameof(CanApplyGuideNow), nameof(ShowHealthBanner), nameof(HealthBannerText)])
         {
             OnPropertyChanged(name);
         }
@@ -724,6 +895,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
 
         ShowGuide(resetGoal: true);
         ShowSelectedHealth();
+        PickerChanged();
     }
 
     private bool CanAnalyze() => !IsRunning && Selected is { CanAnalyze: true };
@@ -736,10 +908,24 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
         return (InfoBarSeverity.Success, S.AnalyzeDone(row.Name, summary.FragmentedPercent, summary.FragmentedFiles, Elapsed));
     }) : Task.CompletedTask;
 
-    private bool CanOptimize() => !IsRunning && Selected is { } row && row.Volume.DefaultAction is DriveAction.Defragment or DriveAction.Trim;
+    private bool CanOptimize() => !IsRunning && Selected is { } row && StrategyPicker.CanRun(EffectiveMethod, row.Volume);
 
     [RelayCommand(CanExecute = nameof(CanOptimize))]
-    private Task OptimizeAsync() => Selected is not { } row ? Task.CompletedTask : row.IsSsd ? TrimAsync(row) : DefragmentAsync(row, Mode, null);
+    private Task OptimizeAsync()
+    {
+        if (Selected is not { } row)
+        {
+            return Task.CompletedTask;
+        }
+
+        DriveMethod method = EffectiveMethod;
+        if (!StrategyPicker.CanRun(method, row.Volume))
+        {
+            return Task.CompletedTask;
+        }
+
+        return method == DriveMethod.Trim ? TrimAsync(row) : DefragmentAsync(row, StrategyPicker.ModeOf(method), null);
+    }
 
     private bool CanDefragChecked() => !IsRunning && HasChecked && Selected?.Volume.CanRelocate == true;
 
@@ -797,6 +983,42 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
     [RelayCommand]
     private void CloseGuide() => IsGuideOpen = false;
 
+    [RelayCommand]
+    private void OpenHealth() => Tab = TabSummary;
+
+    public async Task SaveReportAsync(string path)
+    {
+        if (Selected is not { } row || IsRunning || string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        DriveAnalysis? analysis = Cached(row.Volume);
+        DriveHealth? health = row.Health;
+        ReportText text = S.ReportText;
+        DriveVolume volume = row.Volume;
+        PathGuard guard = PathGuard.ForCurrentMachine(_services.Host.LoggerFactory);
+        ReportSaveResult result = await Task.Run(() =>
+        {
+            DriveReport report = DriveReports.Build(volume, analysis, health, UpdateService.CurrentVersion.ToString(), DateTimeOffset.Now);
+            return DriveReports.Save(path, DriveReports.Render(report, DriveReports.FormatFor(path), text), guard);
+        });
+        Banner.Show(result.Saved ? InfoBarSeverity.Success : InfoBarSeverity.Error, ReportMessage(S, result));
+    }
+
+    public static string ReportMessage(Strings strings, ReportSaveResult result)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentNullException.ThrowIfNull(result);
+        return result.Outcome switch
+        {
+            ReportSaveOutcome.Saved => strings.ReportSaved(result.Path),
+            ReportSaveOutcome.Refused => strings.ReportRefused(result.Path),
+            ReportSaveOutcome.WrongExtension => strings.ReportWrongType,
+            _ => strings.ReportFailed(result.Error ?? string.Empty),
+        };
+    }
+
     private void ShowStopping()
     {
         if (!IsStopping)
@@ -819,7 +1041,8 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
             return;
         }
 
-        ModeIndex = (int)StrategyGuide.ModeFor(goal);
+        ChosenMethod = StrategyPicker.MethodOf(StrategyGuide.ModeFor(goal));
+        IsAutoSelect = false;
         GuideGoal = goal;
     }
 
@@ -907,7 +1130,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
             return Task.CompletedTask;
         }
 
-        IReadOnlyList<QueueStep> steps = DriveQueue.Plan(rows.Select(r => r.Volume), kind, Mode);
+        IReadOnlyList<QueueStep> steps = DriveQueue.Plan(rows.Select(r => r.Volume), kind, volume => StrategyPicker.ModeOf(QueueMethod(volume)));
         return RunAsync(rows[0], async token =>
         {
             _moving = kind == QueueKind.Optimize;
@@ -933,6 +1156,13 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
                 : InfoBarSeverity.Success;
             return (severity, S.QueueDone(results, Elapsed));
         });
+    }
+
+    private DriveMethod QueueMethod(DriveVolume volume)
+    {
+        DriveSummary? summary = Drives.FirstOrDefault(d => d.Volume.Letter == volume.Letter)?.Summary;
+        DriveMethod method = IsAutoSelect || !StrategyPicker.Relocates(ChosenMethod) ? StrategyPicker.AutoMethod(volume, summary) : ChosenMethod;
+        return StrategyPicker.Relocates(method) ? method : DriveMethod.Quick;
     }
 
     private async Task<DriveAnalysis> AnalyzeCoreAsync(DriveRow row, CancellationToken token)
@@ -1008,6 +1238,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
             IsRunning = false;
             RefreshMap(force: true);
             ShowGuide(resetGoal: false);
+            PickerChanged();
         }
     }
 
@@ -1073,6 +1304,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
             new(strings.SummaryLargestFree, Format.Bytes(summary.LargestFreeClusters * cluster)),
             new(strings.SummaryCompressed, Format.Number(summary.CompressedFiles)),
             new(strings.SummaryReserved, Format.Bytes(summary.ReservedClusters * cluster)),
+            new(strings.SummaryFolders, strings.FolderSummary(summary.Folders, summary.FolderClusters * cluster)),
             new(strings.SummaryZones, strings.ZoneSpread(summary.FastFiles, summary.StandardFiles, summary.ArchiveFiles)),
             new(strings.SummarySkipped, strings.SkippedCounts(summary.Protected, summary.Locked, summary.Inaccessible)),
             new(strings.SummaryAnalyzed, Format.When(analyzedAt)),
@@ -1266,9 +1498,14 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
             details.Add(S.InspectorReserved(inspection.ReservedClusters * cluster));
         }
 
-        if (inspection.UnlistedClusters > 0)
+        if (inspection.FolderClusters > 0)
         {
-            details.Add(S.InspectorUnlisted(inspection.UnlistedClusters * cluster));
+            details.Add(S.InspectorFolders(inspection.FolderClusters * cluster));
+        }
+
+        if (inspection.OtherClusters > 0)
+        {
+            details.Add(S.InspectorUnlisted(inspection.OtherClusters * cluster));
         }
 
         InspectorDetail = string.Join(" ", details);
@@ -1306,7 +1543,8 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
         }
 
         IsScheduleBusy = true;
-        ScheduleState state = await Task.Run(() => _scheduler.Value.Apply(schedule, program));
+        SchedulePolicy policy = Policy;
+        ScheduleState state = await Task.Run(() => _scheduler.Value.Apply(schedule, program, policy));
         ShowSchedule(state);
         IsScheduleBusy = false;
     }
@@ -1316,10 +1554,17 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
         _schedule = state;
         _scheduleSync = true;
         ScheduleIndex = (int)state.Schedule;
+        if (state.Policy is { } policy)
+        {
+            ScheduleAcOnly = policy.AcPowerOnly;
+            ScheduleThreshold = policy.MinFragmentedPercent;
+        }
+
         _scheduleSync = false;
         if (_scheduleLoaded)
         {
-            ScheduleNote = CanSchedule ? S.ScheduleNote(state) : $"{S.ScheduleNote(state)} {S.ScheduleNeedsInstall}";
+            ScheduleState shown = state with { Policy = Policy };
+            ScheduleNote = CanSchedule ? S.ScheduleNote(shown) : $"{S.ScheduleNote(shown)} {S.ScheduleNeedsInstall}";
         }
 
         OnPropertyChanged(nameof(CanChangeSchedule));

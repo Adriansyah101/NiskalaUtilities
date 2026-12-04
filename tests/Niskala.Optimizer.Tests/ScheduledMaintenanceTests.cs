@@ -51,7 +51,7 @@ public sealed class ScheduledMaintenanceTests
         XElement root = Root(schedule);
 
         Assert.Equal(Program, Value(root, "Command"));
-        Assert.Equal(ScheduledMaintenance.Argument, Value(root, "Arguments"));
+        Assert.Equal(ScheduledMaintenance.Arguments(SchedulePolicy.Default), Value(root, "Arguments"));
         Assert.Equal(@"C:\Program Files\Niskala Utilities\lib", Value(root, "WorkingDirectory"));
         Assert.Equal(ScheduledMaintenance.SystemAccount, Value(root, "UserId"));
         Assert.Equal("HighestAvailable", Value(root, "RunLevel"));
@@ -220,6 +220,134 @@ public sealed class ScheduledMaintenanceTests
     public void The_first_monthly_run_is_the_next_first_of_a_month_after_today(int year, int month, int day, string expected) =>
         Assert.Equal(expected, ScheduledMaintenance.FirstStart(MaintenanceSchedule.Monthly, new DateTime(year, month, day, 10, 0, 0, DateTimeKind.Local)).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture));
 
+    [Fact]
+    public void The_default_policy_needs_mains_power_and_five_percent_and_clamps_the_threshold()
+    {
+        Assert.Equal(new SchedulePolicy(true, 5), SchedulePolicy.Default);
+        Assert.Equal(0, new SchedulePolicy(true, -3).Normalized().MinFragmentedPercent);
+        Assert.Equal(SchedulePolicy.HighestMinFragmentedPercent, new SchedulePolicy(false, 500).Normalized().MinFragmentedPercent);
+        Assert.Equal(SchedulePolicy.Default, ScheduleState.Off.Rules);
+    }
+
+    [Theory]
+    [InlineData(true, 5, "--scheduled-optimize --min-fragmentation 5 --ac-power-only")]
+    [InlineData(false, 12, "--scheduled-optimize --min-fragmentation 12")]
+    [InlineData(false, 0, "--scheduled-optimize --min-fragmentation 0")]
+    [InlineData(true, 90, "--scheduled-optimize --min-fragmentation 50 --ac-power-only")]
+    public void Policy_arguments_are_written_and_read_back(bool acOnly, int threshold, string expected)
+    {
+        string arguments = ScheduledMaintenance.Arguments(new SchedulePolicy(acOnly, threshold));
+
+        Assert.Equal(expected, arguments);
+        Assert.True(ScheduledMaintenance.IsScheduledRun(arguments.Split(' ')));
+        Assert.Equal(new SchedulePolicy(acOnly, threshold).Normalized(), ScheduledMaintenance.PolicyFrom(arguments.Split(' ')));
+    }
+
+    [Theory]
+    [InlineData(new[] { "--scheduled-optimize" }, false, 5)]
+    [InlineData(new[] { "--scheduled-optimize", "--min-fragmentation" }, false, 5)]
+    [InlineData(new[] { "--scheduled-optimize", "--min-fragmentation", "-4" }, false, 5)]
+    [InlineData(new[] { "--scheduled-optimize", "--min-fragmentation", "abc", "--AC-POWER-ONLY" }, true, 5)]
+    [InlineData(new[] { "--scheduled-optimize", "--MIN-FRAGMENTATION", "20" }, false, 20)]
+    public void Missing_or_broken_policy_arguments_fall_back_to_the_default_threshold(string[] arguments, bool acOnly, int threshold) =>
+        Assert.Equal(new SchedulePolicy(acOnly, threshold), ScheduledMaintenance.PolicyFrom(arguments));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void The_task_xml_carries_the_battery_rule_and_the_threshold(bool acOnly)
+    {
+        var policy = new SchedulePolicy(acOnly, 9);
+        string xml = ScheduledMaintenance.BuildXml(MaintenanceSchedule.Weekly, Program, Friday, policy);
+        XElement root = XDocument.Parse(xml).Root!;
+
+        Assert.Equal(acOnly ? "true" : "false", Value(root, "DisallowStartIfOnBatteries"));
+        Assert.Equal(acOnly ? "true" : "false", Value(root, "StopIfGoingOnBatteries"));
+        Assert.Equal(ScheduledMaintenance.Arguments(policy), Value(root, "Arguments"));
+        Assert.Equal(policy, ScheduledMaintenance.ParsePolicy(xml));
+        Assert.Equal(SchedulePolicy.Default, ScheduledMaintenance.ParsePolicy(null));
+        Assert.Equal(SchedulePolicy.Default, ScheduledMaintenance.ParsePolicy("<not xml"));
+    }
+
+    [Fact]
+    public void The_scheduler_registers_and_reads_back_the_policy_and_off_forgets_it()
+    {
+        var tasks = new FakeTasks();
+        var scheduler = new MaintenanceScheduler(tasks, new FixedClock());
+        var policy = new SchedulePolicy(false, 15);
+
+        ScheduleState state = scheduler.Apply(MaintenanceSchedule.Monthly, Program, policy);
+
+        Assert.Equal(policy, state.Policy);
+        Assert.Equal(policy, scheduler.Read().Policy);
+        Assert.Contains("--min-fragmentation 15", tasks.Registered.Single().Xml, StringComparison.Ordinal);
+        Assert.Null(scheduler.Apply(MaintenanceSchedule.Off, Program, policy).Policy);
+    }
+
+    [Fact]
+    public void The_scheduled_plan_carries_the_threshold_to_hard_disk_steps_only()
+    {
+        FakeDisk ssd = new FakeDisk(1_000, MediaKind.Ssd, letter: 'C'), hdd = new FakeDisk(1_000, letter: 'D');
+
+        IReadOnlyList<QueueStep> steps = ScheduledOptimization.Plan([ssd.Volume, hdd.Volume], new SchedulePolicy(true, 70));
+
+        Assert.Equal(0, steps.Single(s => s.Kind == QueueStepKind.Trim).MinFragmentedPercent);
+        Assert.Equal(SchedulePolicy.HighestMinFragmentedPercent, steps.Single(s => s.Kind == QueueStepKind.Defragment).MinFragmentedPercent);
+    }
+
+    [Fact]
+    public async Task A_hard_disk_below_the_threshold_is_analyzed_but_not_moved()
+    {
+        FakeDisk hdd = new FakeDisk(1_000, letter: 'D').File("split.dat", (10, 4), (500, 4)).File("big.dat", (100, 400));
+        var optimizer = new DriveOptimizer(new Pair(hdd));
+
+        IReadOnlyList<QueueResult> results = await ScheduledOptimization.RunAsync(optimizer, new SchedulePolicy(false, 50), new Power(false), null, TestContext.Current.CancellationToken);
+
+        QueueResult result = Assert.Single(results);
+        Assert.Equal((QueueOutcome.Skipped, QueueSkipReason.BelowThreshold), (result.Outcome, result.Reason));
+        Assert.NotNull(result.Analysis);
+        Assert.Empty(hdd.Moves);
+        Assert.Equal(0, ScheduledOptimization.ExitCode(results));
+    }
+
+    [Fact]
+    public async Task A_hard_disk_at_or_above_the_threshold_is_defragmented()
+    {
+        FakeDisk hdd = new FakeDisk(1_000, letter: 'D').File("split.dat", (10, 4), (500, 4)).File("other.dat", (100, 8));
+        var optimizer = new DriveOptimizer(new Pair(hdd));
+
+        IReadOnlyList<QueueResult> results = await ScheduledOptimization.RunAsync(optimizer, new SchedulePolicy(false, 5), new Power(false), null, TestContext.Current.CancellationToken);
+
+        Assert.Contains(Assert.Single(results).Outcome, (QueueOutcome[])[QueueOutcome.Done, QueueOutcome.Warning]);
+        Assert.NotEmpty(hdd.Moves);
+    }
+
+    [Theory]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    public async Task On_battery_an_ac_only_run_skips_every_drive_without_touching_it(bool acOnly, bool onBattery, bool skipped)
+    {
+        FakeDisk ssd = new FakeDisk(1_000, MediaKind.Ssd, letter: 'C').File("a.dat", (10, 4));
+        FakeDisk hdd = new FakeDisk(1_000, letter: 'D').File("split.dat", (10, 4), (500, 4)).File("other.dat", (100, 8));
+        var optimizer = new DriveOptimizer(new Pair(ssd, hdd));
+
+        IReadOnlyList<QueueResult> results = await ScheduledOptimization.RunAsync(optimizer, new SchedulePolicy(acOnly, 0), new Power(onBattery), null, TestContext.Current.CancellationToken);
+
+        Assert.Equal(2, results.Count);
+        Assert.Equal(skipped, results.All(r => r.Outcome == QueueOutcome.Skipped && r.Reason == QueueSkipReason.OnBattery));
+        Assert.Equal(skipped, hdd.Moves.Count == 0 && hdd.Opened == 0 && ssd.Opened == 0);
+        Assert.Equal(0, ScheduledOptimization.ExitCode(results));
+    }
+
+    [Fact]
+    public void The_battery_flag_comes_from_the_ac_line_status()
+    {
+        Assert.False(Niskala.Interop.Power.PowerNative.OnBattery(1));
+        Assert.True(Niskala.Interop.Power.PowerNative.OnBattery(0));
+        Assert.False(Niskala.Interop.Power.PowerNative.OnBattery(255));
+    }
+
     private sealed class FixedClock : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => new DateTimeOffset(Friday).ToUniversalTime();
@@ -276,6 +404,11 @@ public sealed class ScheduledMaintenanceTests
             next = Next;
             return _xml is null ? ScheduledMaintenance.NotFound : 0;
         }
+    }
+
+    private sealed class Power(bool onBattery) : IPowerSource
+    {
+        public bool OnBattery => onBattery;
     }
 
     private sealed class Pair(params FakeDisk[] disks) : IVolumeSystem

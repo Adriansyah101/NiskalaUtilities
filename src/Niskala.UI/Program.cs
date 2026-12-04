@@ -15,7 +15,7 @@ public static class Program
     {
         if (ScheduledMaintenance.IsScheduledRun(args))
         {
-            return ScheduledRun.Execute();
+            return ScheduledRun.Execute(ScheduledMaintenance.PolicyFrom(args));
         }
 
         XamlGeneratedProgram.XamlGeneratedMain();
@@ -25,7 +25,7 @@ public static class Program
 
 internal static partial class ScheduledRun
 {
-    public static int Execute()
+    public static int Execute(SchedulePolicy policy)
     {
         using var single = new Mutex(initiallyOwned: true, ScheduledOptimization.MutexName, out bool owned);
         if (!owned)
@@ -41,10 +41,10 @@ internal static partial class ScheduledRun
         ILogger logger = factory.CreateLogger(nameof(ScheduledRun));
         try
         {
-            IReadOnlyList<QueueResult> results = ScheduledOptimization.RunAsync(NiskalaHost.CreateDriveOptimizer(), null, CancellationToken.None).GetAwaiter().GetResult();
+            IReadOnlyList<QueueResult> results = ScheduledOptimization.RunAsync(NiskalaHost.CreateDriveOptimizer(), policy, SystemPowerSource.Instance, null, CancellationToken.None).GetAwaiter().GetResult();
             foreach (QueueResult result in results)
             {
-                Finished(logger, result.Step.Volume.Name, result.Step.Kind, result.Outcome);
+                Finished(logger, result.Step.Volume.Name, result.Step.Kind, result.Outcome, result.Reason);
             }
 
             return ScheduledOptimization.ExitCode(results);
@@ -60,8 +60,8 @@ internal static partial class ScheduledRun
         }
     }
 
-    [LoggerMessage(EventId = 8005, Level = LogLevel.Information, Message = "Scheduled optimization of {Drive}: {Step} {Outcome}")]
-    private static partial void Finished(ILogger logger, string drive, QueueStepKind step, QueueOutcome outcome);
+    [LoggerMessage(EventId = 8005, Level = LogLevel.Information, Message = "Scheduled optimization of {Drive}: {Step} {Outcome} ({Reason})")]
+    private static partial void Finished(ILogger logger, string drive, QueueStepKind step, QueueOutcome outcome, QueueSkipReason reason);
 
     [LoggerMessage(EventId = 8006, Level = LogLevel.Warning, Message = "Scheduled optimization failed")]
     private static partial void Failed(ILogger logger, Exception exception);

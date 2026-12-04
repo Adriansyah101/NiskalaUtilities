@@ -2,6 +2,21 @@
 
 What changed in each release of Niskala Utilities, newest first.
 
+## v0.3.5 (2026-12-04)
+
+### Added
+
+- **Strategy picker.** A split button with Auto-select per drive and four methods, each marked Recommended, Suitable or Not advisable.
+- **Folder blocks.** Directory indexes have their own color in the cluster map, the legend and the cluster inspector.
+- **Save Report.** Exports an HTML or JSON report with the volume summary, cluster shares, most fragmented files and all S.M.A.R.T. attributes.
+- **Health warning.** A drive with an S.M.A.R.T. warning gets a badge in the table and a banner above the map that opens its health tab.
+
+### Improved
+
+- **SSD guard.** Relocation methods stay visible on SSDs as Not advisable; choosing one locks the start button and explains why.
+- **Smarter schedule.** Scheduled runs can skip battery power and leave hard disks alone below a fragmentation threshold (5% by default).
+- **Aligned drive table.** Header and rows share one column layout, so every value sits under its heading at any display scale.
+
 ## v0.3.4 (2026-11-28)
 
 ### Added

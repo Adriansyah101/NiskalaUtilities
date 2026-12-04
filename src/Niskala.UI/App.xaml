@@ -45,6 +45,7 @@
           <SolidColorBrush x:Key="NiskalaMapSystemBrush" Color="#7C8190" />
           <SolidColorBrush x:Key="NiskalaMapReservedBrush" Color="#D9A441" />
           <SolidColorBrush x:Key="NiskalaMapCompressedBrush" Color="#3FB9A8" />
+          <SolidColorBrush x:Key="NiskalaMapFolderBrush" Color="#8CC85F" />
           <SolidColorBrush x:Key="ContentDialogBackground" Color="#121317" />
           <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#191B21" />
           <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#25272F" />
@@ -99,6 +100,7 @@
           <SolidColorBrush x:Key="NiskalaMapSystemBrush" Color="#6F7484" />
           <SolidColorBrush x:Key="NiskalaMapReservedBrush" Color="#B07A12" />
           <SolidColorBrush x:Key="NiskalaMapCompressedBrush" Color="#138A7A" />
+          <SolidColorBrush x:Key="NiskalaMapFolderBrush" Color="#4E8A1E" />
           <SolidColorBrush x:Key="ContentDialogBackground" Color="#F5F6F8" />
           <SolidColorBrush x:Key="ContentDialogTopOverlay" Color="#FFFFFF" />
           <SolidColorBrush x:Key="ContentDialogBorderBrush" Color="#E2E4EA" />

@@ -47,13 +47,13 @@ Windows 10 and 11 (x64, ARM64) · English & Bahasa Indonesia · Dark & Light The
 
 | File | What it is |
 |---|---|
-| `NiskalaUtilities-Setup-v0.3.4-win-x64.exe` | The official installer for 64-bit Windows 10 and 11 PCs (Intel / AMD), with a Start menu shortcut and an optional desktop shortcut. |
+| `NiskalaUtilities-Setup-v0.3.5-win-x64.exe` | The official installer for 64-bit Windows 10 and 11 PCs (Intel / AMD), with a Start menu shortcut and an optional desktop shortcut. |
 | `SHA256SUMS.txt` | The SHA-256 checksum of the installer, to verify that your download is the published file. |
 
 Compare the hash with the line in `SHA256SUMS.txt`:
 
 ```powershell
-(Get-FileHash .\NiskalaUtilities-Setup-v0.3.4-win-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\NiskalaUtilities-Setup-v0.3.5-win-x64.exe -Algorithm SHA256).Hash
 ```
 
 > [!NOTE]
@@ -100,7 +100,7 @@ bottom left of the sidebar; the theme button next to it switches between the **D
 | **Registry Integrity** | Finds file types, shared files, COM classes, firewall rules and services that point at missing programs, and repairs them with a backup. |
 | **Resource Control** | Startup entries, third-party services, scheduled tasks and context-menu handlers with a boot-impact estimate and one switch each. |
 | **Process Suspend** | Freezes, throttles with efficiency mode or caps the CPU of idle background programs, and resumes them even after a restart of Niskala. |
-| **Drive Optimizer** | Defragments hard disks with speed zones and a clickable cluster map, recommends a strategy per drive, reads S.M.A.R.T. health also through USB bridges, queues several drives, runs on a weekly, monthly or idle schedule and sends only TRIM to SSDs. |
+| **Drive Optimizer** | Defragments hard disks with speed zones and a clickable cluster map that also marks folder blocks, picks a method per drive with clear badges, reads S.M.A.R.T. health also through USB bridges and warns about it in the drive table, saves HTML or JSON reports, queues several drives, runs on a weekly, monthly or idle schedule (only on mains power and above a fragmentation threshold if you like) and sends only TRIM to SSDs. |
 | **System Repair** | Windows' own repair tools from a fixed, safe list, with live progress, a console-like log and plain explanations of failures. |
 | **History & Backups** | Every removal, clean, registry repair and switch is a journaled transaction; restore what can come back with one click. |
 | **Updates** | Checks GitHub for a new release, verifies its SHA-256 checksum and installs it in place. |

@@ -26,7 +26,7 @@ public sealed class BoundCollectionTests
                 typeof(AppItemCollection), typeof(LeftoverTreeRowCollection), typeof(ActivityRowCollection),
                 typeof(TimelineStepCollection), typeof(ProcessRowCollection), typeof(LogItemCollection),
                 typeof(CleanRuleRowCollection), typeof(HindranceRowCollection), typeof(IssueRowCollection),
-                typeof(ResourceRowCollection), typeof(SuspendRowCollection), typeof(DriveRowCollection),
+                typeof(ResourceRowCollection), typeof(SuspendRowCollection), typeof(DriveRowCollection), typeof(MethodRowCollection),
                 typeof(FragmentRowCollection), typeof(SummaryRowCollection),
                 typeof(StrategyRowCollection), typeof(OccupantRowCollection), typeof(AttributeRowCollection),
                 typeof(RepairRowCollection), typeof(LogLineCollection),

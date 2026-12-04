@@ -209,12 +209,22 @@ public sealed class DriveOptimizerPageTests
     private static DriveVolume Volume(MediaKind media) => new('D', "Data", "NTFS", 4096, 1_000_000, 4_096_000_000, 2_048_000_000, media, media == MediaKind.Ssd);
 
     [Theory]
-    [InlineData(false, MediaKind.Hdd, "Defragment")]
-    [InlineData(false, MediaKind.Ssd, "Optimize (TRIM)")]
-    [InlineData(true, MediaKind.Hdd, "Defragmentasi")]
-    [InlineData(true, MediaKind.Ssd, "Optimalkan (TRIM)")]
+    [InlineData(false, MediaKind.Hdd, "Auto: Quick Defrag")]
+    [InlineData(false, MediaKind.Ssd, "Auto: Optimize (TRIM)")]
+    [InlineData(true, MediaKind.Hdd, "Otomatis: Defrag cepat")]
+    [InlineData(true, MediaKind.Ssd, "Otomatis: Optimalkan (TRIM)")]
     public void The_main_button_follows_the_drive_kind(bool indonesian, MediaKind media, string label) =>
-        Assert.Equal(label, DriveOptimizerViewModel.PrimaryLabel(Strings.For(indonesian), Volume(media)));
+        Assert.Equal(label, DriveOptimizerViewModel.PrimaryLabel(Strings.For(indonesian), Volume(media), null, MethodSelection.Automatic));
+
+    [Theory]
+    [InlineData(false, "Consolidate Free Space")]
+    [InlineData(true, "Defrag & rapikan ruang kosong")]
+    public void A_chosen_method_names_the_main_button_without_the_auto_prefix(bool indonesian, string label) =>
+        Assert.Equal(label, DriveOptimizerViewModel.PrimaryLabel(Strings.For(indonesian), Volume(MediaKind.Hdd), null, new MethodSelection(false, DriveMethod.Consolidate)));
+
+    [Fact]
+    public void The_main_button_names_the_default_action_without_a_drive() =>
+        Assert.Equal("Defragment", DriveOptimizerViewModel.PrimaryLabel(Strings.For(false), null, null, MethodSelection.Automatic));
 
     [Theory]
     [InlineData(false)]
@@ -234,7 +244,7 @@ public sealed class DriveOptimizerPageTests
         var summary = new DriveSummary(1_000_000, 400_000, 1_200, 34, 120, 12.5, 500_000, 100, 1_000, 100, 4, 2, 1);
         IReadOnlyList<SummaryRow> rows = DriveOptimizerViewModel.SummaryRows(Strings.For(false), Volume(MediaKind.Hdd), summary, DateTimeOffset.Now);
 
-        Assert.Equal(14, rows.Count);
+        Assert.Equal(15, rows.Count);
         Assert.All(rows, r => Assert.False(string.IsNullOrWhiteSpace(r.Label) || string.IsNullOrWhiteSpace(r.Value)));
         Assert.Contains(rows, r => r.Label == "Excess fragments" && r.Value == "120");
         Assert.Contains(rows, r => r.Label == "Largest free block" && r.Value.Contains("GB", StringComparison.Ordinal));
@@ -262,7 +272,8 @@ public sealed class DriveOptimizerPageTests
         string model = Repo.Read("src", "Niskala.UI", "ViewModels", "DriveOptimizerViewModel.cs");
         Assert.Contains("Fragments.Where(f => f.IsChecked).Select(f => f.Path)", model, StringComparison.Ordinal);
         Assert.Contains("DefragmentAsync(row, DefragMode.Quick, chosen)", model, StringComparison.Ordinal);
-        Assert.Contains("row.IsSsd ? TrimAsync(row) : DefragmentAsync(row, Mode, null)", model, StringComparison.Ordinal);
+        Assert.Contains("if (!StrategyPicker.CanRun(method, row.Volume))", model, StringComparison.Ordinal);
+        Assert.Contains("method == DriveMethod.Trim ? TrimAsync(row) : DefragmentAsync(row, StrategyPicker.ModeOf(method), null)", model, StringComparison.Ordinal);
     }
 
     [Fact]

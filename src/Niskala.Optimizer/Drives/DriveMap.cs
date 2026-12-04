@@ -13,6 +13,7 @@ public sealed class DriveMap
     private readonly long[] _archive;
     private readonly long[] _reserved;
     private readonly long[] _compressed;
+    private readonly long[] _folder;
     private long _version;
 
     public DriveMap(long clusters, int segments = DefaultSegments)
@@ -27,6 +28,7 @@ public sealed class DriveMap
         _archive = new long[Segments];
         _reserved = new long[Segments];
         _compressed = new long[Segments];
+        _folder = new long[Segments];
     }
 
     public long Clusters { get; }
@@ -76,6 +78,10 @@ public sealed class DriveMap
                 {
                     Spread(_compressed, extent.Lcn, extent.Clusters, sign);
                 }
+                else if (state == ClusterState.Folder)
+                {
+                    Spread(_folder, extent.Lcn, extent.Clusters, sign);
+                }
             }
 
             _version++;
@@ -105,7 +111,7 @@ public sealed class DriveMap
             for (int cell = 0; cell < cells; cell++)
             {
                 (int first, int last) = CellSegments(cell, cells);
-                long total = 0, allocated = 0, owned = 0, fragmented = 0, archive = 0, reserved = 0, compressed = 0;
+                long total = 0, allocated = 0, owned = 0, fragmented = 0, archive = 0, reserved = 0, compressed = 0, folder = 0;
                 for (int segment = first; segment < last && segment < Segments; segment++)
                 {
                     (long start, long end) = Bounds(segment);
@@ -116,9 +122,10 @@ public sealed class DriveMap
                     archive += _archive[segment];
                     reserved += _reserved[segment];
                     compressed += _compressed[segment];
+                    folder += _folder[segment];
                 }
 
-                states[cell] = Pick(total, allocated, owned, fragmented, archive, reserved, compressed);
+                states[cell] = Pick(total, allocated, owned, fragmented, archive, reserved, compressed, folder);
             }
         }
 
@@ -170,28 +177,64 @@ public sealed class DriveMap
         }
     }
 
-    internal static ClusterState Pick(long total, long allocated, long owned, long fragmented, long archive, long reserved = 0, long compressed = 0)
+    public long FolderTotal()
+    {
+        lock (_gate)
+        {
+            return _folder.Sum();
+        }
+    }
+
+    public IReadOnlyList<ClusterShare> Distribution()
+    {
+        lock (_gate)
+        {
+            Shares shares = Split(Clusters, _allocated.Sum(), _owned.Sum(), _fragmented.Sum(), _archive.Sum(), _reserved.Sum(), _compressed.Sum(), _folder.Sum());
+            return
+            [
+                new(ClusterState.Free, shares.Free),
+                new(ClusterState.Used, shares.Used),
+                new(ClusterState.Fragmented, shares.Fragmented),
+                new(ClusterState.Archive, shares.Archive),
+                new(ClusterState.Compressed, shares.Compressed),
+                new(ClusterState.Folder, shares.Folder),
+                new(ClusterState.MftReserved, shares.Reserved),
+                new(ClusterState.System, shares.System),
+            ];
+        }
+    }
+
+    internal static ClusterState Pick(long total, long allocated, long owned, long fragmented, long archive, long reserved = 0, long compressed = 0, long folder = 0)
+    {
+        Shares shares = Split(total, allocated, owned, fragmented, archive, reserved, compressed, folder);
+        (ClusterState State, long Score)[] scores =
+        [
+            (ClusterState.Free, shares.Free),
+            (ClusterState.Used, shares.Used),
+            (ClusterState.Fragmented, shares.Fragmented * FragmentedWeight),
+            (ClusterState.Archive, shares.Archive),
+            (ClusterState.System, shares.System),
+            (ClusterState.MftReserved, shares.Reserved),
+            (ClusterState.Compressed, shares.Compressed),
+            (ClusterState.Folder, shares.Folder),
+        ];
+        return scores.MaxBy(s => s.Score).State;
+    }
+
+    private static Shares Split(long total, long allocated, long owned, long fragmented, long archive, long reserved, long compressed, long folder)
     {
         long free = Math.Max(0, total - allocated);
         long ownedInUse = Math.Min(owned, allocated);
-        long used = Math.Max(0, ownedInUse - fragmented - archive - compressed);
+        long used = Math.Max(0, ownedInUse - fragmented - archive - compressed - folder);
         long system = Math.Max(0, allocated - ownedInUse);
         long held = Math.Min(Math.Max(0, reserved), free + system);
         long fromSystem = Math.Min(system, held);
         system -= fromSystem;
         free -= held - fromSystem;
-        (ClusterState State, long Score)[] scores =
-        [
-            (ClusterState.Free, free),
-            (ClusterState.Used, used),
-            (ClusterState.Fragmented, fragmented * FragmentedWeight),
-            (ClusterState.Archive, archive),
-            (ClusterState.System, system),
-            (ClusterState.MftReserved, held),
-            (ClusterState.Compressed, compressed),
-        ];
-        return scores.MaxBy(s => s.Score).State;
+        return new Shares(free, used, fragmented, archive, system, held, compressed, folder);
     }
+
+    private readonly record struct Shares(long Free, long Used, long Fragmented, long Archive, long System, long Reserved, long Compressed, long Folder);
 
     private (long Start, long End) Bounds(int segment) =>
         (segment * Clusters / Segments, (segment + 1L) * Clusters / Segments);
@@ -247,6 +290,8 @@ public sealed class DriveMap
         }
     }
 }
+
+public readonly record struct ClusterShare(ClusterState State, long Clusters);
 
 public static class ReservedArea
 {

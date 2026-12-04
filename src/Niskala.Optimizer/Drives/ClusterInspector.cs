@@ -11,11 +11,13 @@ public enum OccupantState
 
 public sealed record ClusterOccupant(string Path, long Size, int Fragments, OccupantState State, long ClustersInRange, long FirstLcn);
 
-public sealed record ClusterInspection(long Start, long End, long FreeClusters, long UnlistedClusters, int TotalFiles, IReadOnlyList<ClusterOccupant> Files, long ReservedClusters = 0)
+public sealed record ClusterInspection(long Start, long End, long FreeClusters, long UnlistedClusters, int TotalFiles, IReadOnlyList<ClusterOccupant> Files, long ReservedClusters = 0, long FolderClusters = 0)
 {
     public long Clusters => End - Start;
 
     public long UsedClusters => Clusters - FreeClusters;
+
+    public long OtherClusters => Math.Max(0, UnlistedClusters - FolderClusters);
 
     public bool IsEmpty => TotalFiles == 0 && UnlistedClusters == 0;
 }
@@ -84,6 +86,7 @@ public static class ClusterInspector
         long free = end - start - allocated;
         long unlisted = Math.Max(0, allocated - owned);
         long reserved = Math.Min(ReservedArea.Overlap(analysis.Reserved, start, end), free + unlisted);
-        return new ClusterInspection(start, end, free, unlisted, hits.Count, rows, reserved);
+        long folders = Math.Min(ReservedArea.Overlap(analysis.FolderRuns, start, end), unlisted);
+        return new ClusterInspection(start, end, free, unlisted, hits.Count, rows, reserved, folders);
     }
 }

@@ -145,14 +145,9 @@ public sealed class DriveOptimizer(IVolumeSystem system, VolumeAnalysisCache? ca
         var done = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
         var worker = new Thread(() =>
         {
-            if (background)
-            {
-                system.EnterBackground();
-            }
-
             try
             {
-                done.SetResult(work());
+                done.SetResult(Run(work, background));
             }
             catch (OperationCanceledException ex)
             {
@@ -162,13 +157,6 @@ public sealed class DriveOptimizer(IVolumeSystem system, VolumeAnalysisCache? ca
             {
                 done.SetException(ex);
             }
-            finally
-            {
-                if (background)
-                {
-                    system.LeaveBackground();
-                }
-            }
         })
         {
             IsBackground = true,
@@ -177,5 +165,25 @@ public sealed class DriveOptimizer(IVolumeSystem system, VolumeAnalysisCache? ca
         };
         worker.Start();
         return done.Task;
+    }
+
+    private T Run<T>(Func<T> work, bool background)
+    {
+        if (background)
+        {
+            system.EnterBackground();
+        }
+
+        try
+        {
+            return work();
+        }
+        finally
+        {
+            if (background)
+            {
+                system.LeaveBackground();
+            }
+        }
     }
 }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Xml.Linq;
+using Niskala.Interop.Power;
 using Niskala.Interop.Tasks;
 
 namespace Niskala.Optimizer.Drives;
@@ -12,9 +13,37 @@ public enum MaintenanceSchedule
     WhenIdle,
 }
 
-public sealed record ScheduleState(MaintenanceSchedule Schedule, DateTime? NextRun, int Error)
+public sealed record SchedulePolicy(bool AcPowerOnly, int MinFragmentedPercent)
+{
+    public const int DefaultMinFragmentedPercent = 5;
+    public const int HighestMinFragmentedPercent = 50;
+
+    public static SchedulePolicy Default { get; } = new(true, DefaultMinFragmentedPercent);
+
+    public SchedulePolicy Normalized() => this with { MinFragmentedPercent = Math.Clamp(MinFragmentedPercent, 0, HighestMinFragmentedPercent) };
+}
+
+public sealed record ScheduleState(MaintenanceSchedule Schedule, DateTime? NextRun, int Error, SchedulePolicy? Policy = null)
 {
     public static ScheduleState Off { get; } = new(MaintenanceSchedule.Off, null, 0);
+
+    public SchedulePolicy Rules => Policy ?? SchedulePolicy.Default;
+}
+
+public interface IPowerSource
+{
+    bool OnBattery { get; }
+}
+
+public sealed class SystemPowerSource : IPowerSource
+{
+    private SystemPowerSource()
+    {
+    }
+
+    public static SystemPowerSource Instance { get; } = new();
+
+    public bool OnBattery => PowerNative.IsOnBattery();
 }
 
 public interface IMaintenanceTasks
@@ -49,6 +78,8 @@ public static class ScheduledMaintenance
 {
     public const string TaskPath = @"\Niskala Utilities\Scheduled drive optimization";
     public const string Argument = "--scheduled-optimize";
+    public const string ThresholdArgument = "--min-fragmentation";
+    public const string AcPowerArgument = "--ac-power-only";
     public const string SystemAccount = "S-1-5-18";
     public const int StartHour = 3;
     public const DayOfWeek WeeklyDay = DayOfWeek.Sunday;
@@ -60,7 +91,7 @@ public static class ScheduledMaintenance
 
     private const string Version = "1.4";
     private const string Author = "Niskala Project";
-    private const string Description = "Niskala Utilities drive maintenance: TRIM for solid-state drives and Quick Defrag for hard disks.";
+    private const string Description = "Niskala Utilities drive maintenance: TRIM for solid-state drives and Quick Defrag for hard disks above a fragmentation threshold.";
     private const string Lowest = "7";
     private const string Boundary = "yyyy-MM-dd'T'HH:mm:ss";
     private const string WeekInterval = "1";
@@ -73,6 +104,36 @@ public static class ScheduledMaintenance
     {
         ArgumentNullException.ThrowIfNull(arguments);
         return arguments.Any(a => string.Equals(a, Argument, StringComparison.OrdinalIgnoreCase));
+    }
+
+    public static string Arguments(SchedulePolicy policy)
+    {
+        ArgumentNullException.ThrowIfNull(policy);
+        SchedulePolicy rules = policy.Normalized();
+        string threshold = string.Create(CultureInfo.InvariantCulture, $"{Argument} {ThresholdArgument} {rules.MinFragmentedPercent}");
+        return rules.AcPowerOnly ? $"{threshold} {AcPowerArgument}" : threshold;
+    }
+
+    public static SchedulePolicy PolicyFrom(IReadOnlyList<string> arguments)
+    {
+        ArgumentNullException.ThrowIfNull(arguments);
+        int threshold = SchedulePolicy.DefaultMinFragmentedPercent;
+        bool acOnly = false;
+        for (int i = 0; i < arguments.Count; i++)
+        {
+            if (string.Equals(arguments[i], AcPowerArgument, StringComparison.OrdinalIgnoreCase))
+            {
+                acOnly = true;
+            }
+            else if (string.Equals(arguments[i], ThresholdArgument, StringComparison.OrdinalIgnoreCase)
+                && i + 1 < arguments.Count
+                && int.TryParse(arguments[i + 1], NumberStyles.None, CultureInfo.InvariantCulture, out int value))
+            {
+                threshold = value;
+            }
+        }
+
+        return new SchedulePolicy(acOnly, threshold).Normalized();
     }
 
     public static bool CanSchedule(string? program, IEnumerable<string?> trustedRoots)
@@ -104,9 +165,13 @@ public static class ScheduledMaintenance
         };
     }
 
-    public static string BuildXml(MaintenanceSchedule schedule, string program, DateTime now)
+    public static string BuildXml(MaintenanceSchedule schedule, string program, DateTime now) => BuildXml(schedule, program, now, SchedulePolicy.Default);
+
+    public static string BuildXml(MaintenanceSchedule schedule, string program, DateTime now, SchedulePolicy policy)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(program);
+        ArgumentNullException.ThrowIfNull(policy);
+        string battery = policy.AcPowerOnly ? "true" : "false";
         if (schedule == MaintenanceSchedule.Off)
         {
             throw new ArgumentOutOfRangeException(nameof(schedule), schedule, "An Off schedule has no task to register.");
@@ -116,8 +181,8 @@ public static class ScheduledMaintenance
         var settings = new XElement(
             Task + "Settings",
             new XElement(Task + "MultipleInstancesPolicy", "IgnoreNew"),
-            new XElement(Task + "DisallowStartIfOnBatteries", "true"),
-            new XElement(Task + "StopIfGoingOnBatteries", "true"),
+            new XElement(Task + "DisallowStartIfOnBatteries", battery),
+            new XElement(Task + "StopIfGoingOnBatteries", battery),
             new XElement(Task + "AllowHardTerminate", "true"),
             new XElement(Task + "StartWhenAvailable", "true"),
             new XElement(Task + "RunOnlyIfNetworkAvailable", "false"),
@@ -166,31 +231,14 @@ public static class ScheduledMaintenance
                 new XElement(
                     Task + "Exec",
                     new XElement(Task + "Command", program),
-                    new XElement(Task + "Arguments", Argument),
+                    new XElement(Task + "Arguments", Arguments(policy)),
                     new XElement(Task + "WorkingDirectory", Path.GetDirectoryName(program) ?? string.Empty))));
         return new XDocument(new XDeclaration("1.0", "UTF-16", null), root).Declaration + Environment.NewLine + root;
     }
 
     public static MaintenanceSchedule Parse(string? xml)
     {
-        if (string.IsNullOrWhiteSpace(xml))
-        {
-            return MaintenanceSchedule.Off;
-        }
-
-        XDocument document;
-        try
-        {
-            document = XDocument.Parse(xml);
-        }
-        catch (System.Xml.XmlException)
-        {
-            return MaintenanceSchedule.Off;
-        }
-
-        XElement? root = document.Root;
-        bool ours = root?.Descendants(Task + "Arguments").Any(a => a.Value.Contains(Argument, StringComparison.OrdinalIgnoreCase)) == true;
-        if (root is null || !ours)
+        if (Ours(xml) is not { } root)
         {
             return MaintenanceSchedule.Off;
         }
@@ -203,6 +251,41 @@ public static class ScheduledMaintenance
         return root.Descendants(Task + "ScheduleByMonth").Any() ? MaintenanceSchedule.Monthly
             : root.Descendants(Task + "ScheduleByWeek").Any() ? MaintenanceSchedule.Weekly
             : MaintenanceSchedule.Off;
+    }
+
+    public static SchedulePolicy ParsePolicy(string? xml)
+    {
+        if (Ours(xml) is not { } root)
+        {
+            return SchedulePolicy.Default;
+        }
+
+        string arguments = root.Descendants(Task + "Arguments").FirstOrDefault()?.Value ?? string.Empty;
+        SchedulePolicy fromArguments = PolicyFrom(arguments.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+        bool battery = string.Equals(root.Descendants(Task + "DisallowStartIfOnBatteries").FirstOrDefault()?.Value, "true", StringComparison.OrdinalIgnoreCase);
+        return fromArguments with { AcPowerOnly = battery };
+    }
+
+    private static XElement? Ours(string? xml)
+    {
+        if (string.IsNullOrWhiteSpace(xml))
+        {
+            return null;
+        }
+
+        XDocument document;
+        try
+        {
+            document = XDocument.Parse(xml);
+        }
+        catch (System.Xml.XmlException)
+        {
+            return null;
+        }
+
+        XElement? root = document.Root;
+        bool ours = root?.Descendants(Task + "Arguments").Any(a => a.Value.Contains(Argument, StringComparison.OrdinalIgnoreCase)) == true;
+        return ours ? root : null;
     }
 
     private static XElement Trigger(MaintenanceSchedule schedule, DateTime now)
@@ -247,18 +330,21 @@ public sealed class MaintenanceScheduler(IMaintenanceTasks tasks, TimeProvider? 
 
         MaintenanceSchedule schedule = ScheduledMaintenance.Parse(xml);
         DateTime? next = schedule != MaintenanceSchedule.Off && tasks.NextRun(ScheduledMaintenance.TaskPath, out DateTime? when) == 0 ? when : null;
-        return new ScheduleState(schedule, next, 0);
+        return new ScheduleState(schedule, next, 0, schedule == MaintenanceSchedule.Off ? null : ScheduledMaintenance.ParsePolicy(xml));
     }
 
-    public ScheduleState Apply(MaintenanceSchedule schedule, string program)
+    public ScheduleState Apply(MaintenanceSchedule schedule, string program) => Apply(schedule, program, SchedulePolicy.Default);
+
+    public ScheduleState Apply(MaintenanceSchedule schedule, string program, SchedulePolicy policy)
     {
+        ArgumentNullException.ThrowIfNull(policy);
         if (schedule == MaintenanceSchedule.Off)
         {
             int removed = tasks.Delete(ScheduledMaintenance.TaskPath);
             return removed is 0 or ScheduledMaintenance.NotFound ? ScheduleState.Off : Read() with { Error = removed };
         }
 
-        string xml = ScheduledMaintenance.BuildXml(schedule, program, _clock.GetLocalNow().DateTime);
+        string xml = ScheduledMaintenance.BuildXml(schedule, program, _clock.GetLocalNow().DateTime, policy.Normalized());
         int error = tasks.Register(ScheduledMaintenance.TaskPath, xml);
         return error == 0 ? Read() : Read() with { Error = error };
     }
@@ -268,10 +354,19 @@ public static class ScheduledOptimization
 {
     public const string MutexName = @"Global\NiskalaUtilities.ScheduledOptimization";
 
-    public static IReadOnlyList<QueueStep> Plan(IEnumerable<DriveVolume> volumes)
+    public static IReadOnlyList<QueueStep> Plan(IEnumerable<DriveVolume> volumes) => Plan(volumes, SchedulePolicy.Default);
+
+    public static IReadOnlyList<QueueStep> Plan(IEnumerable<DriveVolume> volumes, SchedulePolicy policy)
     {
         ArgumentNullException.ThrowIfNull(volumes);
-        return [.. DriveQueue.Plan(volumes, QueueKind.Optimize, DefragMode.Quick).Where(IsAllowed)];
+        ArgumentNullException.ThrowIfNull(policy);
+        int threshold = policy.Normalized().MinFragmentedPercent;
+        return
+        [
+            .. DriveQueue.Plan(volumes, QueueKind.Optimize, DefragMode.Quick)
+                .Where(IsAllowed)
+                .Select(s => s.Kind == QueueStepKind.Defragment ? s with { MinFragmentedPercent = threshold } : s),
+        ];
     }
 
     public static bool IsAllowed(QueueStep step)
@@ -286,10 +381,20 @@ public static class ScheduledOptimization
         };
     }
 
-    public static async Task<IReadOnlyList<QueueResult>> RunAsync(DriveOptimizer optimizer, IProgress<QueueProgress>? progress, CancellationToken cancellationToken)
+    public static Task<IReadOnlyList<QueueResult>> RunAsync(DriveOptimizer optimizer, IProgress<QueueProgress>? progress, CancellationToken cancellationToken) =>
+        RunAsync(optimizer, SchedulePolicy.Default, SystemPowerSource.Instance, progress, cancellationToken);
+
+    public static async Task<IReadOnlyList<QueueResult>> RunAsync(DriveOptimizer optimizer, SchedulePolicy policy, IPowerSource power, IProgress<QueueProgress>? progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(optimizer);
-        IReadOnlyList<QueueStep> steps = Plan(optimizer.Volumes());
+        ArgumentNullException.ThrowIfNull(policy);
+        ArgumentNullException.ThrowIfNull(power);
+        IReadOnlyList<QueueStep> steps = Plan(optimizer.Volumes(), policy);
+        if (policy.AcPowerOnly && power.OnBattery)
+        {
+            return [.. steps.Select(s => new QueueResult(s, QueueOutcome.Skipped, Reason: QueueSkipReason.OnBattery))];
+        }
+
         return await new DriveQueueRunner(optimizer).RunAsync(steps, progress, cancellationToken).ConfigureAwait(false);
     }
 

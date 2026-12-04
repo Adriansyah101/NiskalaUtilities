@@ -162,7 +162,7 @@ public sealed class DriveLayoutTests
             Assert.Contains($"{{x:Bind {cell}, Mode=OneWay}}", page, StringComparison.Ordinal);
         }
 
-        Assert.Equal(2, Regex.Matches(page, "<ColumnDefinition Width=\"3\\*\" />\\s+<ColumnDefinition Width=\"2\\*\" />\\s+<ColumnDefinition Width=\"2\\*\" />").Count);
+        Assert.Equal(2, Regex.Matches(page, "<views:DriveTableGrid[\\s>]").Count);
         Assert.Contains("x:Name=\"MapTab\"", page, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"FragmentsTab\"", page, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"SummaryTab\"", page, StringComparison.Ordinal);
@@ -238,7 +238,7 @@ public sealed class DriveLayoutTests
         string model = Model;
         Assert.Contains("if (_scheduleSync || !_scheduleLoaded || value < 0 || (MaintenanceSchedule)value == _schedule.Schedule)", model, StringComparison.Ordinal);
         Assert.Contains("ScheduledMaintenance.CanSchedule(Environment.ProcessPath, ScheduledMaintenance.InstalledRoots())", model, StringComparison.Ordinal);
-        Assert.Contains("await Task.Run(() => _scheduler.Value.Apply(schedule, program));", model, StringComparison.Ordinal);
+        Assert.Contains("await Task.Run(() => _scheduler.Value.Apply(schedule, program, policy));", model, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -248,7 +248,7 @@ public sealed class DriveLayoutTests
         int quiet = program.IndexOf("ScheduledMaintenance.IsScheduledRun(args)", StringComparison.Ordinal);
         int window = program.IndexOf("XamlGeneratedProgram.XamlGeneratedMain();", StringComparison.Ordinal);
         Assert.True(quiet > 0 && window > quiet);
-        Assert.Contains("ScheduledOptimization.RunAsync(NiskalaHost.CreateDriveOptimizer(), null, CancellationToken.None)", program, StringComparison.Ordinal);
+        Assert.Contains("ScheduledOptimization.RunAsync(NiskalaHost.CreateDriveOptimizer(), policy, SystemPowerSource.Instance, null, CancellationToken.None)", program, StringComparison.Ordinal);
         Assert.Contains("new Mutex(initiallyOwned: true, ScheduledOptimization.MutexName, out bool owned)", program, StringComparison.Ordinal);
         Assert.Contains("<DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>", Repo.Read("src", "Niskala.UI", "Niskala.UI.csproj"), StringComparison.Ordinal);
         Assert.Equal(typeof(Niskala.UI.Program), typeof(DriveOptimizerViewModel).Assembly.EntryPoint?.DeclaringType);

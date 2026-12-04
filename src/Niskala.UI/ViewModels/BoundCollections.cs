@@ -32,6 +32,8 @@ public sealed partial class SummaryRowCollection : ObservableCollection<SummaryR
 
 public sealed partial class StrategyRowCollection : ObservableCollection<StrategyRow>;
 
+public sealed partial class MethodRowCollection : ObservableCollection<MethodRow>;
+
 public sealed partial class OccupantRowCollection : ObservableCollection<OccupantRow>;
 
 public sealed partial class AttributeRowCollection : ObservableCollection<AttributeRow>;

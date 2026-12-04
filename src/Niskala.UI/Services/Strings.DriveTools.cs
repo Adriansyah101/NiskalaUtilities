@@ -26,7 +26,9 @@ public sealed partial class Strings
     public string HealthSpare => T("Available spare", "Cadangan tersedia");
     public string HealthSourceLabel => T("Read from", "Dibaca dari");
     public string HealthIssues => T("Attention", "Perhatian");
-    public string QueueHint => T("Checked SSDs only get TRIM; hard disks use the selected mode.", "SSD yang dicentang hanya mendapat TRIM; hard disk memakai mode yang dipilih.");
+    public string QueueHint => T(
+        "Checked SSDs only get TRIM; hard disks use the selected method, or their own with Auto-select.",
+        "SSD yang dicentang hanya mendapat TRIM; hard disk memakai metode yang dipilih, atau metodenya sendiri dengan Pilih otomatis.");
     public string QueueConfirm => T(
         "Optimize the checked drives one after another? Hard disks are defragmented with the selected mode and SSDs only get TRIM.",
         "Optimalkan drive yang dicentang satu per satu? Hard disk didefrag dengan mode yang dipilih dan SSD hanya mendapat TRIM.");

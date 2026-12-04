@@ -16,12 +16,14 @@ public sealed partial class DriveOptimizerPage : UserControl
             () =>
             {
                 ViewModel.MapChanged += Redraw;
+                ViewModel.MethodPicked += OnMethodPicked;
                 ViewModel.PropertyChanged += OnViewModelChanged;
                 Map.CellPicked += OnCellPicked;
             },
             () =>
             {
                 ViewModel.MapChanged -= Redraw;
+                ViewModel.MethodPicked -= OnMethodPicked;
                 ViewModel.PropertyChanged -= OnViewModelChanged;
                 Map.CellPicked -= OnCellPicked;
                 Map.Show(null);
@@ -40,6 +42,8 @@ public sealed partial class DriveOptimizerPage : UserControl
     private void Redraw() => Map.Show(ViewModel.Summarize, ViewModel.HighlightCell);
 
     private void OnCellPicked(int cell, int cells) => _ = ViewModel.InspectAsync(cell, cells);
+
+    private void OnMethodPicked() => PickerFlyout.Hide();
 
     private void OnViewModelChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
@@ -77,13 +81,23 @@ public sealed partial class DriveOptimizerPage : UserControl
             return;
         }
 
-        if (ViewModel.IsSsd)
+        if (!ViewModel.PrimaryMovesClusters)
         {
             ViewModel.OptimizeCommand.Execute(null);
             return;
         }
 
         Confirm.Ask(PrimaryButton, Strings.Current.DriveDefragConfirm, ViewModel.PrimaryText, () => ViewModel.OptimizeCommand.Execute(null));
+    }
+
+    private void OnSaveReport(object sender, RoutedEventArgs e)
+    {
+        if (!ViewModel.CanSaveReport || Pickers.Report(ViewModel.ReportFileName) is not { } file)
+        {
+            return;
+        }
+
+        _ = ViewModel.SaveReportAsync(file.Path);
     }
 
     private void OnOptimizeQueue(object sender, RoutedEventArgs e)

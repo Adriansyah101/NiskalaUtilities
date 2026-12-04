@@ -96,14 +96,17 @@ public sealed record DriveSummary(
     int ResidentFiles = 0,
     int FreeFragments = 0,
     int CompressedFiles = 0,
-    long ReservedClusters = 0);
+    long ReservedClusters = 0,
+    int Folders = 0,
+    long FolderClusters = 0);
 
 public sealed class DriveAnalysis
 {
-    internal DriveAnalysis(DriveVolume volume, ClusterBitmap bitmap, DriveMap map, List<DriveFile> files, ScanCounts counts, ScanMethod method, IReadOnlyList<FreeRun>? reserved = null)
+    internal DriveAnalysis(DriveVolume volume, ClusterBitmap bitmap, DriveMap map, List<DriveFile> files, ScanCounts counts, ScanMethod method, IReadOnlyList<FreeRun>? reserved = null, IReadOnlyList<FreeRun>? folders = null)
     {
         Volume = volume;
         Reserved = reserved ?? [];
+        FolderRuns = folders ?? [];
         Method = method;
         Bitmap = bitmap;
         Free = FreeSpaceIndex.From(bitmap);
@@ -130,6 +133,8 @@ public sealed class DriveAnalysis
     public IReadOnlyList<DriveFile> Files { get; }
 
     public IReadOnlyList<FreeRun> Reserved { get; }
+
+    public IReadOnlyList<FreeRun> FolderRuns { get; }
 
     public ZoneLayout Layout { get; }
 
@@ -196,11 +201,13 @@ public sealed class DriveAnalysis
             Counts.Resident,
             Free.Count,
             compressed,
-            Reserved.Sum(r => r.Length));
+            Reserved.Sum(r => r.Length),
+            Counts.Folders,
+            FolderRuns.Sum(r => r.Length));
     }
 }
 
-internal sealed record ScanCounts(int Protected, int Locked, int Inaccessible, int Links, int Resident = 0, int Opened = 0);
+internal sealed record ScanCounts(int Protected, int Locked, int Inaccessible, int Links, int Resident = 0, int Opened = 0, int Folders = 0);
 
 public static class ScanProgress
 {
@@ -274,7 +281,8 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
 
         IReadOnlyList<FreeRun> reserved = ReservedArea.Merge([.. scan.Metadata, .. layout], bitmap.Clusters);
         map.Reserve(reserved);
-        var analysis = new DriveAnalysis(volume, bitmap, map, scan.Files, scan.Counts(), method, reserved);
+        IReadOnlyList<FreeRun> folders = ReservedArea.Merge(scan.FolderRuns, bitmap.Clusters);
+        var analysis = new DriveAnalysis(volume, bitmap, map, scan.Files, scan.Counts(), method, reserved, folders);
         progress?.Report(new DriveProgress(DrivePhase.Finished, 100, volume.Name, map.Version, map));
         return analysis;
     }
@@ -626,6 +634,10 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
 
         public List<FreeRun> Metadata { get; } = [];
 
+        public List<FreeRun> FolderRuns { get; } = [];
+
+        public int Folders { get; set; }
+
         public int Protected { get; set; }
 
         public int Locked { get; set; }
@@ -638,7 +650,7 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
 
         public int Opened { get; set; }
 
-        public ScanCounts Counts() => new(Protected, Locked, Inaccessible, Links, Resident, Opened);
+        public ScanCounts Counts() => new(Protected, Locked, Inaccessible, Links, Resident, Opened, Folders);
 
         public void StartTable(long records, double share)
         {
@@ -680,11 +692,21 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
             }
         }
 
-        public void Folder(int error, IEnumerable<Extent> extents)
+        public void Folder(int error, IReadOnlyCollection<Extent> extents)
         {
-            if (error == 0)
+            if (error != 0)
             {
-                map.Own(extents, ClusterState.Used, add: true);
+                return;
+            }
+
+            Folders++;
+            map.Own(extents, ClusterState.Folder, add: true);
+            foreach (Extent extent in extents)
+            {
+                if (!extent.IsVirtual && extent.Clusters > 0)
+                {
+                    FolderRuns.Add(new FreeRun(extent.Lcn, extent.Clusters));
+                }
             }
         }
 

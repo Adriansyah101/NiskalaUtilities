@@ -22,6 +22,8 @@ public enum QueueSkipReason
     UnknownMedia,
     UnsupportedFileSystem,
     NoTrim,
+    BelowThreshold,
+    OnBattery,
 }
 
 public enum QueueOutcome
@@ -34,7 +36,7 @@ public enum QueueOutcome
     Refused,
 }
 
-public sealed record QueueStep(DriveVolume Volume, QueueStepKind Kind, DefragMode Mode = DefragMode.Quick, QueueSkipReason Skip = QueueSkipReason.None);
+public sealed record QueueStep(DriveVolume Volume, QueueStepKind Kind, DefragMode Mode = DefragMode.Quick, QueueSkipReason Skip = QueueSkipReason.None, int MinFragmentedPercent = 0);
 
 public sealed record QueueResult(
     QueueStep Step,
@@ -43,22 +45,33 @@ public sealed record QueueResult(
     DefragResult? Defrag = null,
     TrimResult? Trim = null,
     string? Error = null,
-    TimeSpan Elapsed = default);
+    TimeSpan Elapsed = default,
+    QueueSkipReason Reason = QueueSkipReason.None);
 
 public readonly record struct QueueProgress(int Index, int Count, QueueStep Step, DriveProgress Drive);
 
 public static class DriveQueue
 {
-    public static IReadOnlyList<QueueStep> Plan(IEnumerable<DriveVolume> volumes, QueueKind kind, DefragMode mode)
+    public static IReadOnlyList<QueueStep> Plan(IEnumerable<DriveVolume> volumes, QueueKind kind, DefragMode mode) => Plan(volumes, kind, _ => mode);
+
+    public static IReadOnlyList<QueueStep> Plan(IEnumerable<DriveVolume> volumes, QueueKind kind, Func<DriveVolume, DefragMode> mode)
     {
         ArgumentNullException.ThrowIfNull(volumes);
+        ArgumentNullException.ThrowIfNull(mode);
         return
         [
             .. volumes
                 .DistinctBy(v => char.ToUpperInvariant(v.Letter))
                 .OrderBy(v => char.ToUpperInvariant(v.Letter))
-                .Select(v => kind == QueueKind.Analyze ? new QueueStep(v, QueueStepKind.Analyze) : Optimize(v, mode)),
+                .Select(v => kind == QueueKind.Analyze ? new QueueStep(v, QueueStepKind.Analyze) : Optimize(v, mode(v))),
         ];
+    }
+
+    public static bool BelowThreshold(QueueStep step, DriveSummary summary)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        ArgumentNullException.ThrowIfNull(summary);
+        return step.MinFragmentedPercent > 0 && summary.FragmentedPercent < step.MinFragmentedPercent;
     }
 
     public static QueueStep Optimize(DriveVolume volume, DefragMode mode)
@@ -134,6 +147,11 @@ public sealed class DriveQueueRunner(DriveOptimizer optimizer)
                 return new QueueResult(step, QueueOutcome.Done, await optimizer.AnalyzeAsync(step.Volume, sink, cancellationToken).ConfigureAwait(false));
             case QueueStepKind.Defragment:
                 DriveAnalysis analysis = optimizer.Cached(step.Volume) ?? await optimizer.AnalyzeAsync(step.Volume, sink, cancellationToken).ConfigureAwait(false);
+                if (DriveQueue.BelowThreshold(step, analysis.Summary()))
+                {
+                    return new QueueResult(step, QueueOutcome.Skipped, analysis, Reason: QueueSkipReason.BelowThreshold);
+                }
+
                 DefragResult defrag = await optimizer.DefragmentAsync(analysis, step.Mode, null, sink, cancellationToken).ConfigureAwait(false);
                 QueueOutcome moved = defrag.Cancelled ? QueueOutcome.Cancelled : defrag.Failed > 0 ? QueueOutcome.Warning : QueueOutcome.Done;
                 return new QueueResult(step, moved, analysis, defrag);
@@ -148,7 +166,7 @@ public sealed class DriveQueueRunner(DriveOptimizer optimizer)
                 };
                 return new QueueResult(step, trimmed, Trim: trim);
             default:
-                return new QueueResult(step, QueueOutcome.Skipped);
+                return new QueueResult(step, QueueOutcome.Skipped, Reason: step.Skip);
         }
     }
 
