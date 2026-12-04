@@ -5,6 +5,34 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Niskala.UI.ViewModels"
     xmlns:services="using:Niskala.UI.Services">
+  <UserControl.Resources>
+    <DataTemplate x:Key="ReleaseSectionTemplate" x:DataType="vm:ReleaseSectionRow">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{x:Bind Title}" Style="{StaticResource SectionLabelStyle}" Foreground="{ThemeResource NiskalaAccentBrush}"
+                   Visibility="{x:Bind services:Format.Visible(HasTitle)}" />
+        <ItemsControl ItemsSource="{x:Bind Items}" IsTabStop="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReleaseItemRow">
+              <Grid x:Name="ReleaseItem" Margin="{x:Bind Indent}" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="12" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Ellipse Width="5" Height="5" Margin="2,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="{ThemeResource NiskalaAccentBrush}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Text}" TextWrapping="Wrap" LineHeight="20" IsTextSelectionEnabled="True" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
   <Grid Padding="28,4,28,20" RowSpacing="14">
     <Grid.RowDefinitions>
       <RowDefinition Height="Auto" />
@@ -79,25 +107,79 @@
 
           <Border Grid.Row="1" CornerRadius="8" Background="{ThemeResource NiskalaBackgroundBrush}" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="1">
             <Grid>
-              <ScrollViewer Padding="16,12">
-                <ItemsControl ItemsSource="{x:Bind ViewModel.NoteRows}" IsTabStop="False">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:NoteRow">
-                      <Grid Margin="{x:Bind Spacing}">
+              <ScrollViewer x:Name="NotesScroller" Padding="16,16">
+                <StackPanel Spacing="16" Padding="0,0,8,0">
+                  <Border x:Name="LatestRelease" CornerRadius="8" Padding="18,16" Background="{ThemeResource NiskalaAccentSoftBrush}" BorderBrush="{ThemeResource NiskalaAccentBrush}"
+                          BorderThickness="1" Visibility="{x:Bind services:Format.Visible(ViewModel.ShowLatest), Mode=OneWay}">
+                    <StackPanel Spacing="16">
+                      <Grid ColumnSpacing="12">
                         <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="Auto" />
                           <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
-                        <TextBlock Text="{x:Bind Marker}" MinWidth="16" Margin="0,0,6,0" Foreground="{ThemeResource NiskalaAccentBrush}"
-                                   Visibility="{x:Bind services:Format.Visible(HasMarker)}" />
-                        <TextBlock Grid.Column="1" Text="{x:Bind Text}" FontSize="{x:Bind Size}" FontWeight="{x:Bind Weight}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        <StackPanel Spacing="4">
+                          <TextBlock Text="{x:Bind ViewModel.S.UpdateLatestOnGitHub}" Style="{StaticResource SectionLabelStyle}" />
+                          <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="{x:Bind ViewModel.LatestCard.VersionText, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Border Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaAccentBrush}" BorderThickness="0">
+                              <TextBlock Text="{x:Bind ViewModel.S.UpdateNewBadge}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
+                                         Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                            </Border>
+                          </StackPanel>
+                        </StackPanel>
+                        <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.LatestCard.DateText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Bottom" />
                       </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
+                      <ItemsControl ItemsSource="{x:Bind ViewModel.LatestCard.Sections, Mode=OneWay}" ItemTemplate="{StaticResource ReleaseSectionTemplate}" IsTabStop="False">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <StackPanel Spacing="16" />
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                      </ItemsControl>
+                      <TextBlock Text="{x:Bind ViewModel.LatestCard.EmptyText, Mode=OneWay}" Style="{StaticResource MutedTextStyle}"
+                                 Visibility="{x:Bind services:Format.VisibleText(ViewModel.LatestCard.EmptyText), Mode=OneWay}" />
+                    </StackPanel>
+                  </Border>
+
+                  <StackPanel x:Name="HistoryHeader" Spacing="12" Visibility="{x:Bind services:Format.Visible(ViewModel.ShowLatest), Mode=OneWay}">
+                    <Rectangle Height="1" Fill="{ThemeResource NiskalaStrokeBrush}" />
+                    <TextBlock Text="{x:Bind ViewModel.S.UpdateHistoryTitle}" Style="{StaticResource SectionLabelStyle}" />
+                  </StackPanel>
+
+                  <ItemsControl x:Name="HistoryList" ItemsSource="{x:Bind ViewModel.History}" IsTabStop="False">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <StackPanel Spacing="12" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ReleaseCard">
+                        <Border CornerRadius="8" Padding="18,14" Background="{ThemeResource NiskalaSurfaceBrush}" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="1">
+                          <StackPanel Spacing="14">
+                            <Grid ColumnSpacing="12">
+                              <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                              </Grid.ColumnDefinitions>
+                              <TextBlock Text="{x:Bind VersionText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                              <TextBlock Grid.Column="1" Text="{x:Bind DateText}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
+                            </Grid>
+                            <ItemsControl ItemsSource="{x:Bind Sections}" ItemTemplate="{StaticResource ReleaseSectionTemplate}" IsTabStop="False">
+                              <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                  <StackPanel Spacing="14" />
+                                </ItemsPanelTemplate>
+                              </ItemsControl.ItemsPanel>
+                            </ItemsControl>
+                          </StackPanel>
+                        </Border>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </StackPanel>
               </ScrollViewer>
               <TextBlock Text="{x:Bind ViewModel.S.UpdateNoNotes}" Style="{StaticResource MutedTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center"
-                         Visibility="{x:Bind services:Format.Empty(ViewModel.NoteRows.Count), Mode=OneWay}" />
+                         Visibility="{x:Bind services:Format.Collapsed(ViewModel.HasNotes), Mode=OneWay}" />
             </Grid>
           </Border>
 

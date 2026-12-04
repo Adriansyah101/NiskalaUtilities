@@ -37,6 +37,28 @@ public enum StrategyFit
     NotApplicable,
 }
 
+public enum ReasonKind
+{
+    NeedsAnalysis,
+    HeavyFragmentation,
+    LightFragmentation,
+    AlreadyTidy,
+    ScatteredFreeSpace,
+    JoinedFreeSpace,
+    LowFreeSpace,
+    SolidStateWear,
+    SolidStateTrim,
+    TrimUnsupported,
+    HardDiskNoTrim,
+    UnknownMedia,
+    UnsupportedFileSystem,
+}
+
+public sealed record StrategyContext(ReasonKind Kind, double? FragmentedPercent, double? FreePercent, double? LargestFreeShare, int? FreeFragments, long FreeBytes)
+{
+    public bool IsAnalyzed => FragmentedPercent is not null;
+}
+
 public sealed record StrategyOption(StrategyGoal Goal, DefragMode Mode, StrategyFit Fit)
 {
     public bool CanApply => Fit is StrategyFit.Recommended or StrategyFit.Suitable or StrategyFit.Limited;
@@ -125,6 +147,54 @@ public static class StrategyGuide
             : share < ScatteredFreeShare ? (StrategyGoal.ReclaimSpace, StrategyReason.ScatteredFreeSpace)
             : (StrategyGoal.LowImpact, StrategyReason.LightFragmentation);
         return new StrategyAdvice(StrategyVerdict.Recommended, reason, goal, Fits(goal, low), DriveAction.Defragment);
+    }
+
+    public static StrategyContext Explain(StrategyGoal goal, DriveVolume volume, DriveSummary? summary) =>
+        Explain(StrategyPicker.MethodOf(ModeFor(goal)), volume, summary);
+
+    public static StrategyContext Explain(DriveMethod method, DriveVolume volume, DriveSummary? summary)
+    {
+        ArgumentNullException.ThrowIfNull(volume);
+        double? fragmented = summary?.FragmentedPercent;
+        double? free = summary is null ? null : FreePercent(summary);
+        double? share = summary is null ? null : FreeShare(summary);
+        int? gaps = summary?.FreeFragments;
+        StrategyContext With(ReasonKind kind) => new(kind, fragmented, free, share, gaps, volume.FreeBytes);
+        bool relocates = StrategyPicker.Relocates(method);
+        if (volume.Media == MediaKind.Ssd)
+        {
+            return With(relocates ? ReasonKind.SolidStateWear : volume.TrimSupported ? ReasonKind.SolidStateTrim : ReasonKind.TrimUnsupported);
+        }
+
+        if (volume.Media != MediaKind.Hdd)
+        {
+            return With(ReasonKind.UnknownMedia);
+        }
+
+        if (!relocates)
+        {
+            return With(ReasonKind.HardDiskNoTrim);
+        }
+
+        if (!volume.SupportsMoves)
+        {
+            return With(ReasonKind.UnsupportedFileSystem);
+        }
+
+        if (summary is null)
+        {
+            return With(ReasonKind.NeedsAnalysis);
+        }
+
+        if (method == DriveMethod.Consolidate)
+        {
+            return With(FreeShare(summary) < ScatteredFreeShare ? ReasonKind.ScatteredFreeSpace : ReasonKind.JoinedFreeSpace);
+        }
+
+        return With(FreePercent(summary) < LowFreePercent ? ReasonKind.LowFreeSpace
+            : summary.FragmentedPercent >= HeavyFragmentedPercent ? ReasonKind.HeavyFragmentation
+            : summary.FragmentedPercent < TidyFragmentedPercent ? ReasonKind.AlreadyTidy
+            : ReasonKind.LightFragmentation);
     }
 
     private static StrategyAdvice Closed(StrategyVerdict verdict, StrategyReason reason, DriveAction action) =>

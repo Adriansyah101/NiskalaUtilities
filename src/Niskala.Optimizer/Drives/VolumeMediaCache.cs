@@ -7,17 +7,46 @@ public enum DriveAssessment
     Tidy,
     SlightlyFragmented,
     HeavilyFragmented,
+    SolidStateModerate,
+    SolidStateHigh,
+}
+
+public enum AssessmentTone
+{
+    Good,
+    Neutral,
+    Caution,
+    Warning,
 }
 
 public static class DriveAssessor
 {
-    public static DriveAssessment Assess(DriveSummary summary)
+    public const double SolidStateTidyPercent = 10;
+    public const double SolidStateHighPercent = 50;
+
+    public static DriveAssessment Assess(DriveSummary summary, MediaKind media = MediaKind.Hdd)
     {
         ArgumentNullException.ThrowIfNull(summary);
-        return summary.FragmentedPercent >= StrategyGuide.HeavyFragmentedPercent ? DriveAssessment.HeavilyFragmented
-            : summary.FragmentedPercent >= StrategyGuide.TidyFragmentedPercent ? DriveAssessment.SlightlyFragmented
+        double fragmented = summary.FragmentedPercent;
+        if (media == MediaKind.Ssd)
+        {
+            return fragmented >= SolidStateHighPercent ? DriveAssessment.SolidStateHigh
+                : fragmented >= SolidStateTidyPercent ? DriveAssessment.SolidStateModerate
+                : DriveAssessment.Tidy;
+        }
+
+        return fragmented >= StrategyGuide.HeavyFragmentedPercent ? DriveAssessment.HeavilyFragmented
+            : fragmented >= StrategyGuide.TidyFragmentedPercent ? DriveAssessment.SlightlyFragmented
             : DriveAssessment.Tidy;
     }
+
+    public static AssessmentTone Tone(DriveAssessment assessment) => assessment switch
+    {
+        DriveAssessment.HeavilyFragmented => AssessmentTone.Warning,
+        DriveAssessment.SlightlyFragmented => AssessmentTone.Caution,
+        DriveAssessment.Tidy => AssessmentTone.Good,
+        _ => AssessmentTone.Neutral,
+    };
 }
 
 public sealed class VolumeMediaCache

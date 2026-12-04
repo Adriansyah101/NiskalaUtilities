@@ -19,6 +19,7 @@ public enum CleanCategory
     CrashDumps,
     ErrorReports,
     DeliveryOptimization,
+    LogFiles,
     BrowserCache,
     BrowserHistory,
     BrowserCookies,
@@ -37,6 +38,13 @@ public enum BrowserEngine
 {
     Chromium,
     Gecko,
+}
+
+public enum ProgramRoot
+{
+    ProgramFiles,
+    ProgramFilesX86,
+    LocalAppData,
 }
 
 public enum ProfileArea
@@ -97,6 +105,13 @@ public sealed record LocationDefinition
     public required string Path { get; init; }
 }
 
+public sealed record ProgramLocation
+{
+    public required ProgramRoot Root { get; init; }
+
+    public required string Path { get; init; }
+}
+
 public sealed record BrowserDefinition
 {
     public required string Id { get; init; }
@@ -110,6 +125,8 @@ public sealed record BrowserDefinition
     public required IReadOnlyList<LocationDefinition> UserData { get; init; }
 
     public IReadOnlyList<LocationDefinition> CacheData { get; init; } = [];
+
+    public IReadOnlyList<ProgramLocation> Programs { get; init; } = [];
 }
 
 public sealed record EngineItemDefinition

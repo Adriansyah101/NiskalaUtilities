@@ -47,7 +47,7 @@ public sealed class DriveReportTests
         Assert.NotNull(report.Summary);
         Assert.Equal(3, report.Summary.FragmentedFiles);
         Assert.Equal(4 * 4096, report.Summary.FolderBytes);
-        Assert.Equal(8, report.Clusters.Count);
+        Assert.Equal(9, report.Clusters.Count);
         Assert.Equal(1_000, report.Clusters.Sum(c => c.Clusters));
         Assert.Equal(100, report.Clusters.Sum(c => c.Percent), 1);
         Assert.Equal(["three.dat", "two.dat", "<odd>&name.txt"], report.MostFragmented.Select(f => Path.GetFileName(f.Path)));

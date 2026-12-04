@@ -11,6 +11,7 @@ public sealed partial class ResourceControlPage : UserControl
     {
         ViewModel = viewModel;
         InitializeComponent();
+        Tabs.SelectedItem = Tabs.Items[Math.Clamp(ViewModel.Tab, 0, Tabs.Items.Count - 1)];
     }
 
     public ResourcesViewModel ViewModel { get; }

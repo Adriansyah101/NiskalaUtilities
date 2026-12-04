@@ -23,11 +23,11 @@ public sealed record UpdateOffer(string Current, string Latest, TextList Highlig
     public static UpdateOffer From(UpdateCheck check)
     {
         ArgumentNullException.ThrowIfNull(check);
-        (TextList highlights, int more) = Summarize(check.Notes);
+        (TextList highlights, int more) = Summarize(check.Notes, check.Latest);
         return new UpdateOffer(check.Current.ToString(), check.Latest?.ToString() ?? string.Empty, highlights, more);
     }
 
-    public static (TextList Highlights, int More) Summarize(string? notes)
+    public static (TextList Highlights, int More) Summarize(string? notes, ReleaseVersion? version = null)
     {
         TextList highlights = [];
         if (string.IsNullOrWhiteSpace(notes))
@@ -35,11 +35,9 @@ public sealed record UpdateOffer(string Current, string Latest, TextList Highlig
             return (highlights, 0);
         }
 
-        IReadOnlyList<NoteLine> lines = PatchNotes.Parse(notes);
-        NoteLine[] bullets = [.. lines.Where(l => l.Kind == NoteKind.Bullet && l.Level == 0)];
-        NoteLine[] picked = bullets.Length > 0 ? bullets : [.. lines.Where(l => l.Kind == NoteKind.Paragraph)];
-        highlights.AddRange(picked.Take(MaxHighlights).Select(l => Shorten(l.Text)).Where(t => t.Length > 0));
-        return (highlights, Math.Max(0, picked.Length - MaxHighlights));
+        IReadOnlyList<string> picked = ReleaseNotesParser.Highlights(notes, version);
+        highlights.AddRange(picked.Take(MaxHighlights).Select(Shorten).Where(t => t.Length > 0));
+        return (highlights, Math.Max(0, picked.Count - MaxHighlights));
     }
 
     private static string Shorten(string text)

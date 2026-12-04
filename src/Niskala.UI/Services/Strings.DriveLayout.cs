@@ -29,7 +29,7 @@ public sealed partial class Strings
     public string SummaryCompressed => T("Compressed files", "Berkas terkompresi");
     public string SummaryReserved => T("MFT / metadata reserved", "MFT / metadata cadangan");
     public string GuideGoalLabel => T("Goal", "Tujuan");
-    public string GuideAlternatives => T("Other strategies", "Strategi lain");
+    public string GuideAlternatives => T("Alternatives", "Alternatif");
     public string GuideApplyRecommendation => T("Apply recommendation", "Terapkan rekomendasi");
     public string GuideClose => T("Close the Strategy Guide", "Tutup Panduan Strategi");
     public string GuideChoose => T("Choose", "Pilih");
@@ -65,6 +65,8 @@ public sealed partial class Strings
     {
         DriveAssessment.HeavilyFragmented => T("Heavily fragmented", "Sangat terfragmentasi"),
         DriveAssessment.SlightlyFragmented => T("Slightly fragmented", "Sedikit terfragmentasi"),
+        DriveAssessment.SolidStateModerate => T("Moderate · fine on SSD", "Sedang · wajar di SSD"),
+        DriveAssessment.SolidStateHigh => T("High · no SSD slowdown", "Tinggi · SSD tetap cepat"),
         _ => T("Tidy", "Rapi"),
     };
 

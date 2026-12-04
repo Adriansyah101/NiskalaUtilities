@@ -108,6 +108,20 @@
       "targets": [
         { "root": "windows", "path": "ServiceProfiles\\NetworkService\\AppData\\Local\\Microsoft\\Windows\\DeliveryOptimization\\Cache", "recurse": true }
       ]
+    },
+    {
+      "id": "windows.servicing-logs",
+      "category": "logFiles",
+      "name": { "en": "Old Windows servicing logs", "id": "Log servis Windows lama" },
+      "description": { "en": "Rotated component-servicing archives and DISM logs untouched for a week; the live log stays.", "id": "Arsip servis komponen yang sudah dirotasi dan log DISM yang tidak disentuh seminggu; log aktif tetap ada." },
+      "quick": true,
+      "removal": "permanent",
+      "requiresElevation": true,
+      "minimumAgeHours": 168,
+      "targets": [
+        { "root": "windows", "path": "Logs\\CBS", "files": ["CbsPersist_*.log", "CbsPersist_*.cab"] },
+        { "root": "windows", "path": "Logs\\DISM", "files": ["*.log"] }
+      ]
     }
   ]
 }

@@ -26,12 +26,12 @@ public sealed class DriveLayoutTests
     }
 
     [Theory]
-    [InlineData(false, "Tidy", "Slightly fragmented", "Heavily fragmented")]
-    [InlineData(true, "Rapi", "Sedikit terfragmentasi", "Sangat terfragmentasi")]
-    public void Assessments_read_as_plain_words(bool indonesian, string tidy, string slightly, string heavily)
+    [InlineData(false, "Tidy", "Slightly fragmented", "Heavily fragmented", "Moderate · fine on SSD", "High · no SSD slowdown")]
+    [InlineData(true, "Rapi", "Sedikit terfragmentasi", "Sangat terfragmentasi", "Sedang · wajar di SSD", "Tinggi · SSD tetap cepat")]
+    public void Assessments_read_as_plain_words(bool indonesian, string tidy, string slightly, string heavily, string ssdModerate, string ssdHigh)
     {
         Strings s = Strings.For(indonesian);
-        Assert.Equal([tidy, slightly, heavily], Enum.GetValues<DriveAssessment>().Select(s.AssessmentName));
+        Assert.Equal([tidy, slightly, heavily, ssdModerate, ssdHigh], Enum.GetValues<DriveAssessment>().Select(s.AssessmentName));
     }
 
     [Theory]

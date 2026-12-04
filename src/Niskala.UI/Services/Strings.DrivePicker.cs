@@ -144,6 +144,7 @@ public sealed partial class Strings
         Compressed = SummaryCompressed,
         Reserved = SummaryReserved,
         Folders = SummaryFolders,
+        Paging = SummaryPaging,
         Assessment = ColumnAssessment,
         State = T("State", "Keadaan"),
         Clusters = SummaryClusters,
@@ -194,6 +195,7 @@ public sealed partial class Strings
         ClusterState.MftReserved => LegendReserved,
         ClusterState.Compressed => LegendCompressed,
         ClusterState.Folder => LegendFolder,
+        ClusterState.Paging => LegendPaging,
         _ => LegendSystem,
     };
 

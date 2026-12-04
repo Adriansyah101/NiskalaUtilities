@@ -197,6 +197,7 @@ public sealed class DriveDefragmenter(IVolumeSystem system, Func<IoThrottleContr
             bool stopping = false;
             double percent = index * 100.0 / plan.Count;
             MoveOutcome outcome = Execute(session, analysis, move, mode, controller, tally, Stopping, cancellationToken);
+            analysis.Map.FreeFragments = analysis.Free.Count;
             tally.Count(move.File, outcome, outcome == MoveOutcome.Moved && wasFragmented && !move.File.IsFragmented);
 
             void Stopping()
@@ -210,7 +211,7 @@ public sealed class DriveDefragmenter(IVolumeSystem system, Func<IoThrottleContr
         }
 
         tally.Cancelled |= cancellationToken.IsCancellationRequested;
-
+        analysis.Map.FreeFragments = analysis.Free.Count;
         progress?.Report(new DriveProgress(DrivePhase.Finished, 100, analysis.Volume.Name, analysis.Map.Version, analysis.Map));
         return new DefragResult(mode, plan.Select(p => p.File).Distinct().Count(), tally.Moved, tally.Defragmented, tally.Locked, tally.NoRoom, tally.Failed, tally.Clusters, tally.Cancelled, clock.Elapsed);
     }

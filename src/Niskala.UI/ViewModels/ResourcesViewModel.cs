@@ -112,6 +112,14 @@ public sealed partial class ResourcesViewModel : TaskViewModel
 
     public bool IsLoaded => _items.Count > 0;
 
+    public static int TabOf(ResourceKind kind)
+    {
+        int index = Array.FindIndex(Tabs, t => t.Contains(kind));
+        return index < 0 ? 0 : index;
+    }
+
+    public void Invalidate() => _items = [];
+
     partial void OnTabChanged(int value) => Show();
 
     [RelayCommand]

@@ -38,7 +38,7 @@
         <ColumnDefinition Width="*" />
       </Grid.ColumnDefinitions>
       <SelectorBar x:Name="Tabs" SelectionChanged="OnTabChanged">
-        <SelectorBarItem Text="{x:Bind ViewModel.S.TabStartup}" IsSelected="True" />
+        <SelectorBarItem Text="{x:Bind ViewModel.S.TabStartup}" />
         <SelectorBarItem Text="{x:Bind ViewModel.S.TabServices}" />
         <SelectorBarItem Text="{x:Bind ViewModel.S.TabTasks}" />
         <SelectorBarItem Text="{x:Bind ViewModel.S.TabContextMenu}" />

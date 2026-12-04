@@ -20,6 +20,10 @@ public sealed partial class HindranceRowCollection : ObservableCollection<Hindra
 
 public sealed partial class IssueRowCollection : ObservableCollection<IssueRow>;
 
+public sealed partial class CleanGroupRowCollection : ObservableCollection<CleanGroupRow>;
+
+public sealed partial class IntegrityCategoryCollection : ObservableCollection<IntegrityCategory>;
+
 public sealed partial class ResourceRowCollection : ObservableCollection<ResourceRow>;
 
 public sealed partial class SuspendRowCollection : ObservableCollection<SuspendRow>;
@@ -46,7 +50,7 @@ public sealed partial class TransactionItemCollection : ObservableCollection<Tra
 
 public sealed partial class PaletteEntryCollection : ObservableCollection<PaletteEntry>;
 
-public sealed partial class NoteRowCollection : ObservableCollection<NoteRow>;
+public sealed partial class ReleaseCardCollection : ObservableCollection<ReleaseCard>;
 
 public sealed partial class NavCategoryCollection : ObservableCollection<NavCategory>;
 
@@ -59,3 +63,9 @@ public sealed partial class ReasonList : List<ReasonRow>;
 public sealed partial class ChangeList : List<ChangeRow>;
 
 public sealed partial class RecordList : List<RecordRow>;
+
+public sealed partial class ReleaseSectionList : List<ReleaseSectionRow>;
+
+public sealed partial class ReleaseItemList : List<ReleaseItemRow>;
+
+public sealed partial class PreviewFileList : List<PreviewFileRow>;

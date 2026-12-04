@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Microsoft.UI.Dispatching;
+using Niskala.Cleaner.Browsers;
 using Niskala.Cleaner.Rules;
 using Niskala.Core.Diagnostics;
 using Niskala.Host;
@@ -28,6 +29,7 @@ public sealed class UiServices : IDisposable
 {
     private readonly IconExtractor _extractor = new();
     private CleanRuleCatalog? _catalog;
+    private IReadOnlySet<string>? _sharedBrowserProcesses;
 
     public UiServices(DispatcherQueue dispatcher)
     {
@@ -38,6 +40,10 @@ public sealed class UiServices : IDisposable
             builder.AddProvider(new JsonLinesFileLoggerProvider(JsonLinesFileLoggerProvider.DefaultDirectory, "niskala-ui"));
         }));
         Icons = Host.CreateIconCache(_extractor);
+        BrandIcons = new CleanBrandIconResolver(
+            browser => NiskalaHost.FindBrowserProgram(browser, SharedBrowserProcesses),
+            program => Icons.GetFileAsync(program),
+            Host.LoggerFactory.CreateLogger<CleanBrandIconResolver>());
         Apps = new AppsViewModel(this);
         Tracker = new TrackerViewModel(this);
         Picker = new TargetPickerViewModel(this);
@@ -93,6 +99,11 @@ public sealed class UiServices : IDisposable
     public DriveOptimizerViewModel Drives { get; }
 
     public CleanRuleCatalog Catalog => _catalog ??= Host.LoadRuleCatalog();
+
+    public CleanBrandIconResolver BrandIcons { get; }
+
+    public IReadOnlySet<string> SharedBrowserProcesses =>
+        _sharedBrowserProcesses ??= BrowserPrograms.SharedProcesses(Catalog.Rules.Select(r => r.Browser).OfType<BrowserDefinition>());
 
     public RepairViewModel Repair { get; }
 

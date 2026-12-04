@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Logging;
 using Niskala.Cleaner;
+using Niskala.Cleaner.Browsers;
 using Niskala.Cleaner.Execution;
 using Niskala.Cleaner.Registry;
 using Niskala.Cleaner.Rules;
@@ -220,6 +221,14 @@ public sealed class NiskalaHost : IDisposable
         Logger<RegistryIntegrityScanner>());
 
     public RegistryIntegrityFixer CreateIntegrityFixer(RegistryIntegrityScanner scanner) => new(scanner, CreateLeftoverCleaner());
+
+    public static RegistryExclusionStore CreateRegistryExclusions() => new(RegistryExclusionStore.DefaultFile);
+
+    public static bool IsBrowserInstalled(BrowserDefinition browser, IReadOnlySet<string>? sharedProcesses = null) =>
+        BrowserPrograms.IsInstalled(browser, SystemCleanEnvironment.Instance, SystemProgramLocator.Instance, sharedProcesses);
+
+    public static string? FindBrowserProgram(BrowserDefinition browser, IReadOnlySet<string>? sharedProcesses = null) =>
+        BrowserPrograms.Find(browser, SystemCleanEnvironment.Instance, SystemProgramLocator.Instance, sharedProcesses);
 
     public SettingsEditor CreateSettingsEditor() => new(
         _registryGuard.Value,

@@ -85,7 +85,19 @@ public sealed partial class DriveRow : ObservableObject
 
     public string Fragmentation => Summary is { } summary ? Format.Percent(summary.FragmentedPercent) : Strings.Current.NoValue;
 
-    public string Assessment => Summary is { } summary ? Strings.Current.AssessmentName(DriveAssessor.Assess(summary)) : Strings.Current.NoValue;
+    public DriveAssessment? AssessmentKind => Summary is { } summary ? DriveAssessor.Assess(summary, Volume.Media) : null;
+
+    public string Assessment => AssessmentKind is { } assessment ? Strings.Current.AssessmentName(assessment) : Strings.Current.NoValue;
+
+    public AssessmentTone Tone => AssessmentKind is { } assessment ? DriveAssessor.Tone(assessment) : AssessmentTone.Neutral;
+
+    public bool IsGoodTone => Tone == AssessmentTone.Good;
+
+    public bool IsCautionTone => Tone == AssessmentTone.Caution;
+
+    public bool IsWarningTone => Tone == AssessmentTone.Warning;
+
+    public bool IsNeutralTone => Tone == AssessmentTone.Neutral;
 
     [ObservableProperty]
     public partial bool IsQueued { get; set; }
@@ -186,11 +198,14 @@ public sealed record SummaryRow(string Label, string Value);
 
 public sealed class StrategyRow
 {
-    internal StrategyRow(StrategyOption option, Action<StrategyGoal> choose)
+    internal StrategyRow(StrategyOption option, Action<StrategyGoal> choose, string reason = "")
     {
         Option = option;
+        Reason = reason;
         Apply = new RelayCommand(() => choose(option.Goal), () => option.CanApply);
     }
+
+    public string Reason { get; }
 
     public StrategyOption Option { get; }
 
@@ -202,7 +217,7 @@ public sealed class StrategyRow
 
     public string Title => Strings.Current.GoalName(Goal);
 
-    public string Hint => Strings.Current.GoalHint(Goal);
+    public string Hint => Reason.Length > 0 ? Reason : Strings.Current.GoalHint(Goal);
 
     public string FitText => Strings.Current.FitName(Option.Fit);
 
@@ -215,12 +230,15 @@ public sealed class StrategyRow
 
 public sealed class MethodRow
 {
-    internal MethodRow(MethodOption option, bool chosen, Action<DriveMethod> choose)
+    internal MethodRow(MethodOption option, bool chosen, Action<DriveMethod> choose, string reason = "")
     {
         Option = option;
         IsChosen = chosen;
+        Reason = reason;
         Choose = new RelayCommand(() => choose(option.Method));
     }
+
+    public string Reason { get; }
 
     public MethodOption Option { get; }
 
@@ -230,7 +248,7 @@ public sealed class MethodRow
 
     public string Title => Strings.Current.MethodName(Method);
 
-    public string Hint => Strings.Current.MethodHint(Method);
+    public string Hint => Reason.Length > 0 ? Reason : Strings.Current.MethodHint(Method);
 
     public string Note => Strings.Current.MethodNoteText(Option.Note);
 
@@ -362,7 +380,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
     public bool CanSchedule { get; } = ScheduledMaintenance.CanSchedule(Environment.ProcessPath, ScheduledMaintenance.InstalledRoots());
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsHdd), nameof(IsSsd), nameof(ShowModes), nameof(PrimaryText), nameof(SelectedTitle), nameof(SelectedFacts), nameof(HasSelection), nameof(ShowSsdNote), nameof(CanPrimary), nameof(CanDefragCheckedNow), nameof(CanAnalyzeNow), nameof(CanApplyGuideNow), nameof(CanPick), nameof(CanSaveReport), nameof(ShowHealthBanner), nameof(HealthBannerText))]
+    [NotifyPropertyChangedFor(nameof(IsHdd), nameof(IsSsd), nameof(ShowModes), nameof(PrimaryText), nameof(SelectedTitle), nameof(SelectedFacts), nameof(HasSelection), nameof(ShowSsdNote), nameof(CanPrimary), nameof(CanDefragCheckedNow), nameof(CanAnalyzeNow), nameof(CanApplyGuideNow), nameof(CanPick), nameof(CanSaveReport), nameof(ShowHealthBanner), nameof(HealthBannerText), nameof(GuideSubtitle), nameof(MapDriveText))]
     [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand), nameof(OptimizeCommand), nameof(DefragCheckedCommand), nameof(ApplyGuideCommand))]
     public partial DriveRow? Selected { get; set; }
 
@@ -420,7 +438,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
     public partial bool IsStopping { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasQueue), nameof(QueueAnalyzeText), nameof(QueueOptimizeText), nameof(CanQueueNow))]
+    [NotifyPropertyChangedFor(nameof(HasQueue), nameof(QueueAnalyzeText), nameof(QueueOptimizeText), nameof(CanQueueNow), nameof(GuideSubtitle))]
     [NotifyCanExecuteChangedFor(nameof(AnalyzeQueueCommand), nameof(OptimizeQueueCommand))]
     public partial int QueuedCount { get; set; }
 
@@ -454,6 +472,9 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
 
     [ObservableProperty]
     public partial string HealthNote { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string MapFreeFragmentsText { get; set; } = string.Empty;
 
     [ObservableProperty]
     public partial string InspectorTitle { get; set; } = string.Empty;
@@ -517,6 +538,18 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
     public SchedulePolicy Policy => PolicyOf(ScheduleAcOnly, ScheduleThreshold);
 
     public bool HasSelection => Selected is not null;
+
+    public int GuideDriveCount => GuideCount(QueuedCount, HasSelection);
+
+    public string GuideSubtitle => GuideDriveCount > 0 ? S.GuideDrivesSelected(GuideDriveCount) : S.GuideTitle;
+
+    public string MapDriveText => Selected?.Title ?? string.Empty;
+
+    public string SpeedGoalShort => S.GoalShortName(StrategyGoal.MaximumSpeed);
+
+    public string ImpactGoalShort => S.GoalShortName(StrategyGoal.LowImpact);
+
+    public string ReclaimGoalShort => S.GoalShortName(StrategyGoal.ReclaimSpace);
 
     public bool HasQueue => QueuedCount > 0;
 
@@ -610,6 +643,21 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
             : strings.PickerLocked(option.Note);
     }
 
+    public static int GuideCount(int queued, bool selected) => queued > 0 ? queued : selected ? 1 : 0;
+
+    public static string MapFragmentsText(Strings strings, DriveMap? map)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        return map is { FreeFragments: >= 0 } known ? strings.MapFreeFragments(known.FreeFragments) : string.Empty;
+    }
+
+    public static IReadOnlyList<(MethodOption Option, string Reason)> MethodReasons(Strings strings, DriveVolume volume, DriveSummary? summary)
+    {
+        ArgumentNullException.ThrowIfNull(strings);
+        ArgumentNullException.ThrowIfNull(volume);
+        return [.. StrategyPicker.Evaluate(volume, summary).Select(o => (o, strings.ReasonText(o.Method, StrategyGuide.Explain(o.Method, volume, summary))))];
+    }
+
     public static SchedulePolicy PolicyOf(bool acOnly, double threshold) =>
         new SchedulePolicy(acOnly, double.IsFinite(threshold) ? (int)Math.Round(threshold) : SchedulePolicy.DefaultMinFragmentedPercent).Normalized();
 
@@ -659,6 +707,8 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
         OnPropertyChanged(string.Empty);
         _scheduleSync = false;
         ShowSchedule(_schedule);
+        PickerChanged();
+        RefreshMap(force: true);
     }
 
     public void Dispose()
@@ -717,9 +767,9 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
         if (Selected is { } row)
         {
             DriveMethod chosen = EffectiveMethod;
-            foreach (MethodOption option in StrategyPicker.Evaluate(row.Volume, row.Summary))
+            foreach ((MethodOption option, string reason) in MethodReasons(S, row.Volume, row.Summary))
             {
-                Methods.Add(new MethodRow(option, !IsAutoSelect && option.Method == chosen, ChooseMethod));
+                Methods.Add(new MethodRow(option, !IsAutoSelect && option.Method == chosen, ChooseMethod, reason));
             }
         }
 
@@ -1300,11 +1350,12 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
             new(strings.SummaryFragmentedFiles, Format.Number(summary.FragmentedFiles)),
             new(strings.SummaryExcess, Format.Number(summary.ExcessFragments)),
             new(strings.SummaryShare, Format.Percent(summary.FragmentedPercent)),
-            new(strings.ColumnAssessment, strings.AssessmentName(DriveAssessor.Assess(summary))),
+            new(strings.ColumnAssessment, strings.AssessmentName(DriveAssessor.Assess(summary, volume.Media))),
             new(strings.SummaryLargestFree, Format.Bytes(summary.LargestFreeClusters * cluster)),
             new(strings.SummaryCompressed, Format.Number(summary.CompressedFiles)),
             new(strings.SummaryReserved, Format.Bytes(summary.ReservedClusters * cluster)),
             new(strings.SummaryFolders, strings.FolderSummary(summary.Folders, summary.FolderClusters * cluster)),
+            new(strings.SummaryPaging, Format.Bytes(summary.PagingClusters * cluster)),
             new(strings.SummaryZones, strings.ZoneSpread(summary.FastFiles, summary.StandardFiles, summary.ArchiveFiles)),
             new(strings.SummarySkipped, strings.SkippedCounts(summary.Protected, summary.Locked, summary.Inaccessible)),
             new(strings.SummaryAnalyzed, Format.When(analyzedAt)),
@@ -1334,13 +1385,13 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
         {
             GuideGoalsEnabled = false;
             GuideMainTitle = S.DriveTrim;
-            GuideMainHint = S.GuideTrimHint;
+            GuideMainHint = S.ReasonText(DriveMethod.Trim, StrategyGuide.Explain(DriveMethod.Trim, row.Volume, summary));
             GuideMainFit = S.FitName(StrategyFit.Recommended);
             GuideMainMode = string.Empty;
             GuideMainRecommended = true;
             foreach (StrategyOption option in advice.Options)
             {
-                Strategies.Add(new StrategyRow(option, ChooseGoal));
+                Strategies.Add(new StrategyRow(option, ChooseGoal, S.ReasonText(option.Goal, StrategyGuide.Explain(option.Goal, row.Volume, summary))));
             }
 
             SetGuideApply(row.Volume.TrimSupported);
@@ -1355,13 +1406,13 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
         StrategyOption main = advice.Option(GuideGoal);
         GuideGoalsEnabled = advice.AllowsRelocation;
         GuideMainTitle = S.GoalName(main.Goal);
-        GuideMainHint = main.CanApply ? S.GoalHint(main.Goal) : S.GuideNoAction;
+        GuideMainHint = S.ReasonText(main.Goal, StrategyGuide.Explain(main.Goal, row.Volume, summary));
         GuideMainFit = S.FitName(main.Fit);
         GuideMainMode = main.CanApply ? S.ModeName(main.Mode) : string.Empty;
         GuideMainRecommended = main.Fit == StrategyFit.Recommended;
         foreach (StrategyOption option in advice.Options.Where(o => o.Goal != main.Goal))
         {
-            Strategies.Add(new StrategyRow(option, ChooseGoal));
+            Strategies.Add(new StrategyRow(option, ChooseGoal, S.ReasonText(option.Goal, StrategyGuide.Explain(option.Goal, row.Volume, summary))));
         }
 
         SetGuideApply(main.CanApply && row.Volume.CanRelocate);
@@ -1503,6 +1554,11 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
             details.Add(S.InspectorFolders(inspection.FolderClusters * cluster));
         }
 
+        if (inspection.PagingClusters > 0)
+        {
+            details.Add(S.InspectorPaging(inspection.PagingClusters * cluster));
+        }
+
         if (inspection.OtherClusters > 0)
         {
             details.Add(S.InspectorUnlisted(inspection.OtherClusters * cluster));
@@ -1574,6 +1630,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
     {
         long version = CurrentMap?.Version ?? -1;
         HasMap = CurrentMap is not null;
+        MapFreeFragmentsText = MapFragmentsText(S, CurrentMap);
         if (force || version != _shownVersion)
         {
             _shownVersion = version;

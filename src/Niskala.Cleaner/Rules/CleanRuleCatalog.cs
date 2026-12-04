@@ -221,7 +221,7 @@ public sealed partial class CleanRuleCatalog
     private static RuleFile Normalize(RuleFile file) => file with
     {
         Rules = [.. (file.Rules ?? []).Select(r => r with { Targets = [.. (r.Targets ?? []).Select(Normalize)] })],
-        Browsers = [.. (file.Browsers ?? []).Select(b => b with { Processes = b.Processes ?? [], UserData = b.UserData ?? [], CacheData = b.CacheData ?? [] })],
+        Browsers = [.. (file.Browsers ?? []).Select(b => b with { Processes = b.Processes ?? [], UserData = b.UserData ?? [], CacheData = b.CacheData ?? [], Programs = b.Programs ?? [] })],
         Engines = [.. (file.Engines ?? []).Select(e => e with
         {
             Items = [.. (e.Items ?? []).Select(i => i with { Targets = [.. (i.Targets ?? []).Select(Normalize)] })],
@@ -331,6 +331,11 @@ public sealed partial class CleanRuleCatalog
         if (browser.UserData.Concat(browser.CacheData).FirstOrDefault(l => l.Path.Length == 0 || ValidateRelative(l.Path) is not null) is { } bad)
         {
             return $"location {bad.Path} is not a plain relative path";
+        }
+
+        if (browser.Programs.FirstOrDefault(p => p.Path.Length == 0 || ValidateRelative(p.Path) is not null || !p.Path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) is { } program)
+        {
+            return $"program {program.Path} is not a relative path to an .exe";
         }
 
         return browser.Processes.Any(p => p.Length == 0 || p.IndexOfAny(['\\', '/', '.']) >= 0) ? "process names have no extension or folder" : null;

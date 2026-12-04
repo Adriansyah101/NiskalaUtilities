@@ -75,7 +75,24 @@ public static class ProtectedFiles
 
     private static readonly FrozenSet<string>.AlternateLookup<ReadOnlySpan<char>> SystemNameSpans = SystemNames.GetAlternateLookup<ReadOnlySpan<char>>();
 
+    private static readonly FrozenSet<string> PagingNames = FrozenSet.ToFrozenSet(["pagefile.sys", "hiberfil.sys", "swapfile.sys"], StringComparer.OrdinalIgnoreCase);
+
     public static IReadOnlyCollection<string> Names => SystemNames;
+
+    public static IReadOnlyCollection<string> Paging => PagingNames;
+
+    public static bool IsPagingName(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return PagingNames.Contains(name);
+    }
+
+    public static bool IsPagingFile(string relativePath)
+    {
+        ArgumentNullException.ThrowIfNull(relativePath);
+        string trimmed = relativePath.TrimStart('\\', '/');
+        return trimmed.IndexOfAny(['\\', '/']) < 0 && IsPagingName(trimmed);
+    }
 
     public static bool IsProtectedName(ReadOnlySpan<char> name) => SystemNameSpans.Contains(name);
 

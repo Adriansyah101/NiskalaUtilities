@@ -5,7 +5,30 @@ using Niskala.Core.Models;
 
 namespace Niskala.Cleaner;
 
-public sealed record StartupHindrance(string Id, string Name, string Source, BootImpact Impact, string? Publisher);
+public sealed record StartupHindrance(string Id, string Name, string Source, BootImpact Impact, string? Publisher)
+{
+    public string? Program { get; init; }
+
+    public long? ProgramBytes { get; init; }
+
+    public static long? SizeOf(string? program)
+    {
+        if (string.IsNullOrWhiteSpace(program) || !Path.IsPathFullyQualified(program))
+        {
+            return null;
+        }
+
+        try
+        {
+            var info = new FileInfo(program);
+            return info.Exists ? info.Length : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return null;
+        }
+    }
+}
 
 public interface IStartupReview
 {
@@ -24,7 +47,7 @@ public sealed record QuickScanReport(
 
     public long BrowserBytes => Browsers.Where(p => p.State == PreviewState.Ready).Sum(p => p.Bytes);
 
-    public IReadOnlyList<string> LockedBrowsers => [.. Browsers.Where(p => p.LockedProfiles.Count > 0).Select(p => p.Rule.Browser!.Name).Distinct()];
+    public IReadOnlyList<string> LockedBrowsers => RulePreviews.LockedBrowsers(Browsers);
 }
 
 public sealed class QuickScanner(CleanRuleCatalog catalog, CleanScanner scanner, IStartupReview? startup)

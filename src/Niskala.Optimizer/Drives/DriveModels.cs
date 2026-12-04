@@ -38,6 +38,7 @@ public enum ClusterState : byte
     MftReserved,
     Compressed,
     Folder,
+    Paging,
 }
 
 public sealed record DriveVolume(

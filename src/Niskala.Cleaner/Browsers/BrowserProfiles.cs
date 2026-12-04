@@ -48,6 +48,13 @@ public static class BrowserProfiles
         return profiles;
     }
 
+    public static bool IsInstalled(BrowserDefinition browser, ICleanEnvironment environment)
+    {
+        ArgumentNullException.ThrowIfNull(browser);
+        ArgumentNullException.ThrowIfNull(environment);
+        return browser.UserData.Any(l => Folder(l, environment) is { } folder && Directory.Exists(folder));
+    }
+
     public static ProfileLockState LockState(BrowserDefinition browser, BrowserProfile profile, IReadOnlySet<string> runningProcesses)
     {
         ArgumentNullException.ThrowIfNull(browser);

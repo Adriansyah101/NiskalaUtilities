@@ -67,7 +67,7 @@ public sealed class FolderBlockTests
         IReadOnlyList<ClusterShare> shares = analysis.Map.Distribution();
 
         Assert.Equal(
-            [ClusterState.Free, ClusterState.Used, ClusterState.Fragmented, ClusterState.Archive, ClusterState.Compressed, ClusterState.Folder, ClusterState.MftReserved, ClusterState.System],
+            [ClusterState.Free, ClusterState.Used, ClusterState.Fragmented, ClusterState.Archive, ClusterState.Compressed, ClusterState.Folder, ClusterState.Paging, ClusterState.MftReserved, ClusterState.System],
             shares.Select(s => s.State));
         Assert.Equal(analysis.Map.Clusters, shares.Sum(s => s.Clusters));
         Assert.Equal(8, shares.Single(s => s.State == ClusterState.Folder).Clusters);

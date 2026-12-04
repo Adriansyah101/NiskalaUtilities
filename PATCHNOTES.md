@@ -2,6 +2,22 @@
 
 What changed in each release of Niskala Utilities, newest first.
 
+## v0.3.6 (2026-12-04)
+
+### Added
+
+- **Brand-grouped cleaning.** Rules sit in dropdowns per browser and system category, with the browser icon or a badge, a tri-state check box and subtotals.
+- **Registry ignore list.** Five check cards turn each check on or off; every entry can be copied, opened in Registry Editor or ignored for good.
+
+### Improved
+
+- **Drive Optimizer.** Paging files get their own map color, SSDs use looser thresholds and the Strategy Guide explains why each method fits.
+- **Cleaning pages.** Search, filter chips, a Safe caches preset, file previews, startup impact badges and a Rescan banner for open browsers.
+
+### Fixed
+
+- **Release notes.** The update prompt and Updates page show each version as a dated card, with no raw Markdown or stray title in the list.
+
 ## v0.3.5 (2026-12-04)
 
 ### Added

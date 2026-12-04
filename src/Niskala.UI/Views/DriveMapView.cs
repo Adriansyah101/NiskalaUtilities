@@ -66,6 +66,7 @@ public sealed partial class DriveMapView : Grid
     public static readonly DependencyProperty ReservedBrushProperty = Register(nameof(ReservedBrush));
     public static readonly DependencyProperty CompressedBrushProperty = Register(nameof(CompressedBrush));
     public static readonly DependencyProperty FolderBrushProperty = Register(nameof(FolderBrush));
+    public static readonly DependencyProperty PagingBrushProperty = Register(nameof(PagingBrush));
     public static readonly DependencyProperty HighlightBrushProperty = Register(nameof(HighlightBrush));
 
     private const int BytesPerPixel = 4;
@@ -147,6 +148,12 @@ public sealed partial class DriveMapView : Grid
     {
         get => (Brush?)GetValue(FolderBrushProperty);
         set => SetValue(FolderBrushProperty, value);
+    }
+
+    public Brush? PagingBrush
+    {
+        get => (Brush?)GetValue(PagingBrushProperty);
+        set => SetValue(PagingBrushProperty, value);
     }
 
     public Brush? HighlightBrush
@@ -281,7 +288,7 @@ public sealed partial class DriveMapView : Grid
             _pixels = new byte[grid.PixelWidth * grid.PixelHeight * BytesPerPixel];
         }
 
-        Span<uint> palette = [Pixel(FreeBrush), Pixel(UsedBrush), Pixel(FragmentedBrush), Pixel(ArchiveBrush), Pixel(SystemBrush), Pixel(ReservedBrush), Pixel(CompressedBrush), Pixel(FolderBrush)];
+        Span<uint> palette = [Pixel(FreeBrush), Pixel(UsedBrush), Pixel(FragmentedBrush), Pixel(ArchiveBrush), Pixel(SystemBrush), Pixel(ReservedBrush), Pixel(CompressedBrush), Pixel(FolderBrush), Pixel(PagingBrush)];
         Span<uint> pixels = System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(_pixels.AsSpan());
         pixels.Clear();
         for (int index = 0; index < states.Length && index < grid.Cells; index++)

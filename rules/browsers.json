@@ -1,29 +1,33 @@
 {
   "schemaVersion": 1,
   "browsers": [
-    { "id": "edge", "name": "Microsoft Edge", "engine": "chromium", "processes": ["msedge"], "userData": [{ "root": "localAppData", "path": "Microsoft\\Edge\\User Data" }] },
-    { "id": "chrome", "name": "Google Chrome", "engine": "chromium", "processes": ["chrome"], "userData": [{ "root": "localAppData", "path": "Google\\Chrome\\User Data" }] },
-    { "id": "brave", "name": "Brave", "engine": "chromium", "processes": ["brave"], "userData": [{ "root": "localAppData", "path": "BraveSoftware\\Brave-Browser\\User Data" }] },
-    { "id": "vivaldi", "name": "Vivaldi", "engine": "chromium", "processes": ["vivaldi"], "userData": [{ "root": "localAppData", "path": "Vivaldi\\User Data" }] },
+    { "id": "edge", "name": "Microsoft Edge", "engine": "chromium", "processes": ["msedge"], "userData": [{ "root": "localAppData", "path": "Microsoft\\Edge\\User Data" }], "programs": [{ "root": "programFilesX86", "path": "Microsoft\\Edge\\Application\\msedge.exe" }, { "root": "programFiles", "path": "Microsoft\\Edge\\Application\\msedge.exe" }] },
+    { "id": "chrome", "name": "Google Chrome", "engine": "chromium", "processes": ["chrome"], "userData": [{ "root": "localAppData", "path": "Google\\Chrome\\User Data" }], "programs": [{ "root": "programFiles", "path": "Google\\Chrome\\Application\\chrome.exe" }, { "root": "programFilesX86", "path": "Google\\Chrome\\Application\\chrome.exe" }] },
+    { "id": "brave", "name": "Brave", "engine": "chromium", "processes": ["brave"], "userData": [{ "root": "localAppData", "path": "BraveSoftware\\Brave-Browser\\User Data" }], "programs": [{ "root": "programFiles", "path": "BraveSoftware\\Brave-Browser\\Application\\brave.exe" }, { "root": "programFilesX86", "path": "BraveSoftware\\Brave-Browser\\Application\\brave.exe" }] },
+    { "id": "vivaldi", "name": "Vivaldi", "engine": "chromium", "processes": ["vivaldi"], "userData": [{ "root": "localAppData", "path": "Vivaldi\\User Data" }], "programs": [{ "root": "programFiles", "path": "Vivaldi\\Application\\vivaldi.exe" }] },
     {
       "id": "opera", "name": "Opera", "engine": "chromium", "processes": ["opera"],
       "userData": [{ "root": "roamingAppData", "path": "Opera Software\\Opera Stable" }],
-      "cacheData": [{ "root": "localAppData", "path": "Opera Software\\Opera Stable" }]
+      "cacheData": [{ "root": "localAppData", "path": "Opera Software\\Opera Stable" }],
+      "programs": [{ "root": "localAppData", "path": "Programs\\Opera\\opera.exe" }, { "root": "programFiles", "path": "Opera\\opera.exe" }]
     },
     {
       "id": "opera-gx", "name": "Opera GX", "engine": "chromium", "processes": ["opera"],
       "userData": [{ "root": "roamingAppData", "path": "Opera Software\\Opera GX Stable" }],
-      "cacheData": [{ "root": "localAppData", "path": "Opera Software\\Opera GX Stable" }]
+      "cacheData": [{ "root": "localAppData", "path": "Opera Software\\Opera GX Stable" }],
+      "programs": [{ "root": "localAppData", "path": "Programs\\Opera GX\\opera.exe" }, { "root": "programFiles", "path": "Opera GX\\opera.exe" }]
     },
     {
       "id": "firefox", "name": "Mozilla Firefox", "engine": "gecko", "processes": ["firefox"],
       "userData": [{ "root": "roamingAppData", "path": "Mozilla\\Firefox\\Profiles" }],
-      "cacheData": [{ "root": "localAppData", "path": "Mozilla\\Firefox\\Profiles" }]
+      "cacheData": [{ "root": "localAppData", "path": "Mozilla\\Firefox\\Profiles" }],
+      "programs": [{ "root": "programFiles", "path": "Mozilla Firefox\\firefox.exe" }, { "root": "programFilesX86", "path": "Mozilla Firefox\\firefox.exe" }, { "root": "localAppData", "path": "Mozilla Firefox\\firefox.exe" }]
     },
     {
       "id": "librewolf", "name": "LibreWolf", "engine": "gecko", "processes": ["librewolf"],
       "userData": [{ "root": "roamingAppData", "path": "librewolf\\Profiles" }],
-      "cacheData": [{ "root": "localAppData", "path": "librewolf\\Profiles" }]
+      "cacheData": [{ "root": "localAppData", "path": "librewolf\\Profiles" }],
+      "programs": [{ "root": "programFiles", "path": "LibreWolf\\librewolf.exe" }, { "root": "localAppData", "path": "Programs\\LibreWolf\\librewolf.exe" }]
     }
   ],
   "engines": [

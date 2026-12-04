@@ -12,7 +12,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 {
     private readonly UiServices _services;
     private readonly Lazy<UpdateService> _updater;
-    private readonly IReadOnlyList<NoteLine> _bundled = PatchNotes.Parse(PatchNotes.Bundled());
+    private readonly IReadOnlyList<ReleaseEntry> _bundled = ReleaseNotesParser.Parse(PatchNotes.Bundled());
     private CancellationTokenSource? _cancel;
     private UpdateCheck? _check;
 
@@ -89,7 +89,16 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     public bool IsIdle => !IsChecking && !IsDownloading;
 
-    public NoteRowCollection NoteRows { get; } = [];
+    public ReleaseCardCollection History { get; } = [];
+
+    [ObservableProperty]
+    public partial ReleaseCard LatestCard { get; set; } = ReleaseCard.None;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasNotes))]
+    public partial bool ShowLatest { get; set; }
+
+    public bool HasNotes => ShowLatest || History.Count > 0;
 
     public void CheckOnStart()
     {
@@ -238,24 +247,19 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 
     private void ShowNotes()
     {
-        NoteRows.Clear();
-        if (_check is { Latest: { } latest, Notes: { Length: > 0 } notes } && !Covers(_bundled, latest))
+        ReleaseLayout layout = ReleaseLayout.Arrange(_bundled, _check);
+        LatestCard = layout.Latest is { } latest ? new ReleaseCard(latest, S, latest: true) : ReleaseCard.None;
+        History.Clear();
+        foreach (ReleaseEntry entry in layout.History)
         {
-            NoteRows.Add(new NoteRow(new NoteLine(NoteKind.Title, S.UpdateNotesOnGitHub(latest.ToString()))));
-            foreach (NoteLine line in PatchNotes.Parse(notes))
-            {
-                NoteRows.Add(new NoteRow(line.Kind == NoteKind.Title ? line with { Kind = NoteKind.Heading } : line));
-            }
+            History.Add(new ReleaseCard(entry, S));
         }
 
-        foreach (NoteLine line in _bundled)
-        {
-            NoteRows.Add(new NoteRow(line));
-        }
+        ShowLatest = layout.ShowsLatest;
+        OnPropertyChanged(nameof(HasNotes));
     }
 
-    public static bool Covers(IReadOnlyList<NoteLine> notes, ReleaseVersion version) =>
-        notes.Any(l => l.Kind == NoteKind.Heading && l.Text.StartsWith($"v{version} ", StringComparison.OrdinalIgnoreCase));
+    public static bool Covers(IReadOnlyList<ReleaseEntry> notes, ReleaseVersion version) => notes.Any(e => e.Is(version));
 
     private string? Describe(Exception ex) => ex switch
     {

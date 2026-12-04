@@ -39,6 +39,36 @@ public sealed record RulePreview(CleanRule Rule)
         : Count > 0 ? PreviewState.Ready
         : LockedProfiles.Count > 0 ? PreviewState.Locked
         : PreviewState.Empty;
+
+    public IReadOnlyList<CleanFile> Largest(int count)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(count);
+        IEnumerable<CleanFile> items = Rule.Action == RuleAction.Compact ? Databases.Select(d => new CleanFile(d, FileFacts.Size(d))) : Files;
+        return [.. items.OrderByDescending(f => f.Bytes).ThenBy(f => f.Path, StringComparer.OrdinalIgnoreCase).Take(count)];
+    }
+}
+
+public static class RulePreviews
+{
+    public static IReadOnlyList<string> LockedBrowsers(IEnumerable<RulePreview> previews)
+    {
+        ArgumentNullException.ThrowIfNull(previews);
+        return [.. previews
+            .Where(p => p.LockedProfiles.Count > 0 && p.Rule.Browser is not null)
+            .Select(p => p.Rule.Browser!.Name)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .Order(StringComparer.CurrentCultureIgnoreCase)];
+    }
+
+    public static long ReadyBytes(IEnumerable<RulePreview> previews) => Ready(previews).Sum(p => p.Bytes);
+
+    public static int ReadyCount(IEnumerable<RulePreview> previews) => Ready(previews).Sum(p => p.Count);
+
+    private static IEnumerable<RulePreview> Ready(IEnumerable<RulePreview> previews)
+    {
+        ArgumentNullException.ThrowIfNull(previews);
+        return previews.Where(p => p.State == PreviewState.Ready);
+    }
 }
 
 public sealed class CleanScanner(ICleanEnvironment environment)

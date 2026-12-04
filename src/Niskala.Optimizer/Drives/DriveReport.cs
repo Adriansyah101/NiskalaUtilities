@@ -38,7 +38,8 @@ public sealed record ReportSummary(
     long ReservedBytes,
     int Folders,
     long FolderBytes,
-    DriveAssessment Assessment);
+    DriveAssessment Assessment,
+    long PagingBytes = 0);
 
 public sealed record ReportShare(ClusterState State, long Clusters, long Bytes, double Percent);
 
@@ -107,6 +108,7 @@ public sealed record ReportText
     public string Compressed { get; init; } = "Compressed files";
     public string Reserved { get; init; } = "MFT / metadata reserved";
     public string Folders { get; init; } = "Folders";
+    public string Paging { get; init; } = "Paging / swap";
     public string Assessment { get; init; } = "Assessment";
     public string State { get; init; } = "State";
     public string Clusters { get; init; } = "Clusters";
@@ -211,7 +213,8 @@ public static class DriveReports
                 facts.ReservedClusters * cluster,
                 facts.Folders,
                 facts.FolderClusters * cluster,
-                DriveAssessor.Assess(facts));
+                DriveAssessor.Assess(facts, volume.Media),
+                facts.PagingClusters * cluster);
             long total = Math.Max(1, analysis.Map.Clusters);
             shares = [.. analysis.Map.Distribution().Select(s => new ReportShare(s.State, s.Clusters, s.Clusters * cluster, Math.Round(s.Clusters * 100.0 / total, 2)))];
             files =
@@ -352,6 +355,7 @@ public static class DriveReports
             rows.Add((text.Compressed, text.Number(summary.CompressedFiles)));
             rows.Add((text.Reserved, text.Bytes(summary.ReservedBytes)));
             rows.Add((text.Folders, $"{text.Number(summary.Folders)} · {text.Bytes(summary.FolderBytes)}"));
+            rows.Add((text.Paging, text.Bytes(summary.PagingBytes)));
         }
 
         html.Append("<section><h2>").Append(Encode(text.VolumeSection)).Append("</h2>\n<table class=\"facts\">\n");
@@ -515,6 +519,7 @@ public static class DriveReports
         ClusterState.MftReserved => "#B07A12",
         ClusterState.Compressed => "#138A7A",
         ClusterState.Folder => "#4E8A1E",
+        ClusterState.Paging => "#B8487E",
         _ => "#6F7484",
     };
 

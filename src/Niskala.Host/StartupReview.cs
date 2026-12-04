@@ -11,7 +11,11 @@ internal sealed class StartupReview(ResourceControl control) : IStartupReview
     public IReadOnlyList<StartupHindrance> Review(CancellationToken cancellationToken = default) =>
         [.. control.List(Kinds)
             .Where(i => i.Enabled && i.CanToggle)
-            .Select(i => new StartupHindrance(i.Id, i.Name, i.Kind.ToString(), i.Impact, i.Publisher))];
+            .Select(i => new StartupHindrance(i.Id, i.Name, i.Kind.ToString(), i.Impact, i.Publisher)
+            {
+                Program = i.Program,
+                ProgramBytes = StartupHindrance.SizeOf(i.Program),
+            })];
 }
 
 internal static partial class HostLog

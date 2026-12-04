@@ -26,7 +26,19 @@ public sealed partial class Strings
     public string UpdateAutoCheck => T("Check when Niskala opens", "Periksa saat Niskala dibuka");
     public string UpdateNotesTitle => T("Release notes", "Catatan rilis");
     public string UpdateNoNotes => T("No release notes are available.", "Catatan rilis tidak tersedia.");
-    public string UpdateNotesOnGitHub(string version) => T($"v{version} on GitHub", $"v{version} di GitHub");
+    public string UpdateLatestOnGitHub => T("Latest release on GitHub", "Rilis terbaru di GitHub");
+    public string UpdateNewBadge => T("New", "Baru");
+    public string UpdateHistoryTitle => T("Installed version history", "Riwayat versi terpasang");
+
+    public string ReleasePublishedOn(string date) => T($"Published {date}", $"Terbit {date}");
+
+    public string ReleaseCategoryName(ReleaseCategory category, string title) => category switch
+    {
+        ReleaseCategory.Added => T("Added", "Ditambahkan"),
+        ReleaseCategory.Improved => T("Improved", "Ditingkatkan"),
+        ReleaseCategory.Fixed => T("Fixed", "Diperbaiki"),
+        _ => title,
+    };
 
     public string UpdateOpenPage => T("Open on GitHub", "Buka di GitHub");
     public string UpdateRestart => T("Update & restart", "Perbarui & Mulai Ulang");

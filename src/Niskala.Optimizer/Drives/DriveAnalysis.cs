@@ -98,19 +98,22 @@ public sealed record DriveSummary(
     int CompressedFiles = 0,
     long ReservedClusters = 0,
     int Folders = 0,
-    long FolderClusters = 0);
+    long FolderClusters = 0,
+    long PagingClusters = 0);
 
 public sealed class DriveAnalysis
 {
-    internal DriveAnalysis(DriveVolume volume, ClusterBitmap bitmap, DriveMap map, List<DriveFile> files, ScanCounts counts, ScanMethod method, IReadOnlyList<FreeRun>? reserved = null, IReadOnlyList<FreeRun>? folders = null)
+    internal DriveAnalysis(DriveVolume volume, ClusterBitmap bitmap, DriveMap map, List<DriveFile> files, ScanCounts counts, ScanMethod method, IReadOnlyList<FreeRun>? reserved = null, IReadOnlyList<FreeRun>? folders = null, IReadOnlyList<FreeRun>? paging = null)
     {
         Volume = volume;
         Reserved = reserved ?? [];
         FolderRuns = folders ?? [];
+        PagingRuns = paging ?? [];
         Method = method;
         Bitmap = bitmap;
         Free = FreeSpaceIndex.From(bitmap);
         Map = map;
+        Map.FreeFragments = Free.Count;
         Files = files;
         Counts = counts;
         AnalyzedAt = DateTimeOffset.Now;
@@ -135,6 +138,8 @@ public sealed class DriveAnalysis
     public IReadOnlyList<FreeRun> Reserved { get; }
 
     public IReadOnlyList<FreeRun> FolderRuns { get; }
+
+    public IReadOnlyList<FreeRun> PagingRuns { get; }
 
     public ZoneLayout Layout { get; }
 
@@ -203,7 +208,8 @@ public sealed class DriveAnalysis
             compressed,
             Reserved.Sum(r => r.Length),
             Counts.Folders,
-            FolderRuns.Sum(r => r.Length));
+            FolderRuns.Sum(r => r.Length),
+            PagingRuns.Sum(r => r.Length));
     }
 }
 
@@ -282,7 +288,8 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
         IReadOnlyList<FreeRun> reserved = ReservedArea.Merge([.. scan.Metadata, .. layout], bitmap.Clusters);
         map.Reserve(reserved);
         IReadOnlyList<FreeRun> folders = ReservedArea.Merge(scan.FolderRuns, bitmap.Clusters);
-        var analysis = new DriveAnalysis(volume, bitmap, map, scan.Files, scan.Counts(), method, reserved, folders);
+        IReadOnlyList<FreeRun> paging = ReservedArea.Merge(scan.PagingRuns, bitmap.Clusters);
+        var analysis = new DriveAnalysis(volume, bitmap, map, scan.Files, scan.Counts(), method, reserved, folders, paging);
         progress?.Report(new DriveProgress(DrivePhase.Finished, 100, volume.Name, map.Version, map));
         return analysis;
     }
@@ -366,11 +373,30 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
             {
                 Open(session, scan, record, folder, extents);
             }
+            else if (IsRootPaging(record))
+            {
+                ReadPaging(session, scan, record.Id, extents);
+            }
         }
 
         records.Clear();
         records.TrimExcess();
         return ScanMethod.FileTable;
+    }
+
+    internal static bool IsRootPaging(MftRecord record) =>
+        !record.IsDirectory
+        && record.Number >= FileTableScan.FirstUserRecord
+        && (record.Parent & MftRecord.RecordMask) == FileTableScan.RootRecord
+        && ProtectedFiles.IsPagingName(record.Name);
+
+    private static void ReadPaging(IVolumeSession session, Scan scan, long id, List<Extent> extents)
+    {
+        extents.Clear();
+        if (session.ReadRecord(id, extents, out _) == 0)
+        {
+            scan.Paging(id, extents);
+        }
     }
 
     private static TableFolder? Admit(MftRecord record, FileTablePaths paths, Scan scan, ref long previous)
@@ -446,6 +472,15 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
                 if (ProtectedFiles.IsProtected(relative))
                 {
                     scan.Protected++;
+                    if (!entry.IsDirectory && ProtectedFiles.IsPagingFile(relative))
+                    {
+                        extents.Clear();
+                        if (session.ReadExtents(full, extents) == 0)
+                        {
+                            scan.Paging(null, extents);
+                        }
+                    }
+
                     continue;
                 }
 
@@ -477,6 +512,7 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
         private readonly List<FileRecord> _unknown = [];
         private readonly List<(long Parent, DriveFile File)> _files = [];
         private readonly List<(long Parent, ContentKind Kind)> _small = [];
+        private readonly List<long> _pagingUnread = [];
         private int _system;
 
         private enum ContentKind : byte
@@ -507,6 +543,17 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
             if (ProtectedFiles.IsProtectedName(entry.Name))
             {
                 _small.Add((entry.Parent, ContentKind.ProtectedName));
+                if (IsRootPaging(entry))
+                {
+                    if (record.Extents is { } paging)
+                    {
+                        scan.Paging(entry.Id, paging);
+                    }
+                    else
+                    {
+                        _pagingUnread.Add(entry.Id);
+                    }
+                }
             }
             else if (entry.IsReparsePoint)
             {
@@ -601,6 +648,13 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
                 }
             }
 
+            foreach (long id in _pagingUnread)
+            {
+                ReadPaging(session, scan, id, extents);
+            }
+
+            _pagingUnread.Clear();
+
             _folders.Clear();
             _files.Clear();
             _small.Clear();
@@ -620,6 +674,7 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
         IProgress<DriveProgress>? progress)
     {
         private readonly Stopwatch _report = Stopwatch.StartNew();
+        private readonly HashSet<long> _paging = [];
         private long _seen;
         private long _scanned;
         private long _entries = expected;
@@ -635,6 +690,8 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
         public List<FreeRun> Metadata { get; } = [];
 
         public List<FreeRun> FolderRuns { get; } = [];
+
+        public List<FreeRun> PagingRuns { get; } = [];
 
         public int Folders { get; set; }
 
@@ -707,6 +764,21 @@ public sealed class DriveAnalyzer(IVolumeSystem system, TimeProvider? clock = nu
                 {
                     FolderRuns.Add(new FreeRun(extent.Lcn, extent.Clusters));
                 }
+            }
+        }
+
+        public void Paging(long? id, IReadOnlyCollection<Extent> extents)
+        {
+            if (id is { } key && !_paging.Add(key))
+            {
+                return;
+            }
+
+            Extent[] real = [.. extents.Where(e => !e.IsVirtual && e.Clusters > 0)];
+            map.Own(real, ClusterState.Paging, add: true);
+            foreach (Extent extent in real)
+            {
+                PagingRuns.Add(new FreeRun(extent.Lcn, extent.Clusters));
             }
         }
 

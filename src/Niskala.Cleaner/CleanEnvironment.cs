@@ -61,6 +61,8 @@ public static class CleanerGuard
         (CleanRoot.Windows, "Temp", "Windows temporary files"),
         (CleanRoot.Windows, "Minidump", "kernel crash dumps"),
         (CleanRoot.Windows, @"ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization\Cache", "Delivery Optimization cache"),
+        (CleanRoot.Windows, @"Logs\CBS", "rotated servicing logs"),
+        (CleanRoot.Windows, @"Logs\DISM", "DISM logs"),
         (CleanRoot.ProgramData, @"Microsoft\Windows\WER\ReportArchive", "archived error reports"),
         (CleanRoot.ProgramData, @"Microsoft\Windows\WER\ReportQueue", "queued error reports"),
         (CleanRoot.ProgramData, @"Microsoft\Windows\WER\Temp", "error report scratch files"),

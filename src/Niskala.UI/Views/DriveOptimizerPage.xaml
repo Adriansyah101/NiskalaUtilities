@@ -150,7 +150,15 @@
                     <TextBlock Grid.Column="5" Text="{x:Bind FragmentedFiles, Mode=OneWay}" Style="{StaticResource CellTextStyle}" TextAlignment="Right" />
                     <TextBlock Grid.Column="6" Text="{x:Bind FreeFragments, Mode=OneWay}" Style="{StaticResource CellTextStyle}" TextAlignment="Right" />
                     <TextBlock Grid.Column="7" Text="{x:Bind Fragmentation, Mode=OneWay}" Style="{StaticResource CellTextStyle}" TextAlignment="Right" FontWeight="SemiBold" />
-                    <TextBlock Grid.Column="8" Text="{x:Bind Assessment, Mode=OneWay}" Style="{StaticResource CellTextStyle}" Margin="{x:Bind services:DriveTableLayout.LeadInset}" />
+                    <Grid x:Name="AssessmentCell" Grid.Column="8" Margin="{x:Bind services:DriveTableLayout.LeadInset}" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind Assessment, Mode=OneWay}">
+                      <TextBlock Text="{x:Bind Assessment, Mode=OneWay}" Style="{StaticResource CellTextStyle}" Visibility="{x:Bind services:Format.Visible(IsNeutralTone), Mode=OneWay}" />
+                      <TextBlock Text="{x:Bind Assessment, Mode=OneWay}" Style="{StaticResource CellTextStyle}" Foreground="{ThemeResource NiskalaSuccessBrush}"
+                                 Visibility="{x:Bind services:Format.Visible(IsGoodTone), Mode=OneWay}" />
+                      <TextBlock Text="{x:Bind Assessment, Mode=OneWay}" Style="{StaticResource CellTextStyle}" Foreground="{ThemeResource NiskalaWarningBrush}"
+                                 Visibility="{x:Bind services:Format.Visible(IsCautionTone), Mode=OneWay}" />
+                      <TextBlock Text="{x:Bind Assessment, Mode=OneWay}" Style="{StaticResource CellTextStyle}" Foreground="{ThemeResource NiskalaDangerBrush}" FontWeight="SemiBold"
+                                 Visibility="{x:Bind services:Format.Visible(IsWarningTone), Mode=OneWay}" />
+                    </Grid>
                     <Border Grid.Column="9" Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaAccentSoftBrush}" BorderThickness="0" HorizontalAlignment="Left" VerticalAlignment="Center">
                       <TextBlock Text="{x:Bind Media, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NiskalaAccentBrush}" FontWeight="SemiBold" />
                     </Border>
@@ -263,9 +271,7 @@
                                       Visibility="{x:Bind services:Format.Visible(IsChosen)}" />
                             <StackPanel Grid.Column="1" Spacing="2">
                               <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                              <TextBlock Text="{x:Bind Hint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
-                              <TextBlock Text="{x:Bind Note}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NiskalaWarningBrush}" TextWrapping="Wrap"
-                                         Visibility="{x:Bind services:Format.Visible(HasNote)}" />
+                              <TextBlock x:Name="MethodReason" Text="{x:Bind Hint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
                             </StackPanel>
                             <Grid Grid.Column="2" VerticalAlignment="Top">
                               <Border Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaAccentBrush}" BorderThickness="0" Visibility="{x:Bind services:Format.Visible(IsRecommended)}">
@@ -363,6 +369,7 @@
           <Grid Grid.Row="1" RowSpacing="8" Visibility="{x:Bind services:Format.Visible(ViewModel.ShowMap), Mode=OneWay}">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
               <RowDefinition Height="2*" MinHeight="120" />
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
@@ -373,12 +380,22 @@
                 <HyperlinkButton Content="{x:Bind ViewModel.S.HealthBannerOpen}" Command="{x:Bind ViewModel.OpenHealthCommand}" AutomationProperties.Name="{x:Bind ViewModel.S.HealthBannerOpen}" />
               </InfoBar.ActionButton>
             </InfoBar>
-            <Border Grid.Row="1" CornerRadius="8" Padding="8" Background="{ThemeResource NiskalaBackgroundBrush}" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="1">
+            <Grid x:Name="MapHeader" Grid.Row="1" ColumnSpacing="12" Padding="2,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="{x:Bind ViewModel.MapDriveText, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+              <TextBlock x:Name="MapFragmentsText" Grid.Column="1" Text="{x:Bind ViewModel.MapFreeFragmentsText, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                         FontFamily="{StaticResource NiskalaMonoFont}" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" />
+            </Grid>
+            <Border Grid.Row="2" CornerRadius="8" Padding="8" Background="{ThemeResource NiskalaBackgroundBrush}" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="1">
               <Grid>
                 <views:DriveMapView x:Name="Map" FreeBrush="{ThemeResource NiskalaMapFreeBrush}" UsedBrush="{ThemeResource NiskalaMapUsedBrush}"
                                     FragmentedBrush="{ThemeResource NiskalaMapFragmentedBrush}" ArchiveBrush="{ThemeResource NiskalaMapArchiveBrush}"
                                     SystemBrush="{ThemeResource NiskalaMapSystemBrush}" ReservedBrush="{ThemeResource NiskalaMapReservedBrush}"
-                                    CompressedBrush="{ThemeResource NiskalaMapCompressedBrush}" FolderBrush="{ThemeResource NiskalaMapFolderBrush}" HighlightBrush="{ThemeResource NiskalaAccentBrush}"
+                                    CompressedBrush="{ThemeResource NiskalaMapCompressedBrush}" FolderBrush="{ThemeResource NiskalaMapFolderBrush}"
+                                    PagingBrush="{ThemeResource NiskalaMapPagingBrush}" HighlightBrush="{ThemeResource NiskalaAccentBrush}"
                                     AutomationProperties.Name="{x:Bind ViewModel.S.TabMap}" AutomationProperties.HelpText="{x:Bind ViewModel.S.MapHint}"
                                     ToolTipService.ToolTip="{x:Bind ViewModel.S.MapHint}" />
                 <TextBlock Text="{x:Bind ViewModel.S.DriveMapEmpty}" Style="{StaticResource MutedTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"
@@ -386,7 +403,7 @@
               </Grid>
             </Border>
 
-            <ItemsControl Grid.Row="2" IsTabStop="False">
+            <ItemsControl Grid.Row="3" IsTabStop="False">
               <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>
                   <VariableSizedWrapGrid Orientation="Horizontal" ItemWidth="176" ItemHeight="22" />
@@ -417,6 +434,10 @@
                 <TextBlock Text="{x:Bind ViewModel.S.LegendFolder}" Style="{StaticResource CaptionMutedStyle}" />
               </StackPanel>
               <StackPanel Orientation="Horizontal" Spacing="6">
+                <Border Style="{StaticResource LegendSwatchStyle}" Background="{ThemeResource NiskalaMapPagingBrush}" />
+                <TextBlock Text="{x:Bind ViewModel.S.LegendPaging}" Style="{StaticResource CaptionMutedStyle}" />
+              </StackPanel>
+              <StackPanel Orientation="Horizontal" Spacing="6">
                 <Border Style="{StaticResource LegendSwatchStyle}" Background="{ThemeResource NiskalaMapReservedBrush}" />
                 <TextBlock Text="{x:Bind ViewModel.S.LegendReserved}" Style="{StaticResource CaptionMutedStyle}" />
               </StackPanel>
@@ -426,7 +447,7 @@
               </StackPanel>
             </ItemsControl>
 
-            <Grid Grid.Row="3" RowSpacing="6" MaxHeight="260">
+            <Grid Grid.Row="4" RowSpacing="6" MaxHeight="260">
               <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -590,9 +611,15 @@
         </Grid>
       </Border>
 
-      <Border x:Name="GuideDrawer" Grid.Column="1" Style="{StaticResource CardStyle}" Width="340" Visibility="{x:Bind services:Format.Visible(ViewModel.IsGuideOpen), Mode=OneWay}">
-        <ScrollViewer VerticalScrollBarVisibility="Auto">
-          <StackPanel Spacing="10" Padding="0,0,8,0">
+      <Border x:Name="GuideDrawer" Grid.Column="1" Style="{StaticResource CardStyle}" Width="340" Padding="0" Visibility="{x:Bind services:Format.Visible(ViewModel.IsGuideOpen), Mode=OneWay}">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <StackPanel x:Name="GuideHeader" Padding="16,14,16,12" Spacing="12">
             <Grid ColumnSpacing="8">
               <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
@@ -600,7 +627,7 @@
               </Grid.ColumnDefinitions>
               <StackPanel Spacing="2">
                 <TextBlock Text="{x:Bind ViewModel.S.GuideButton}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" />
-                <TextBlock Text="{x:Bind ViewModel.S.GuideTitle}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+                <TextBlock x:Name="GuideSubtitle" Text="{x:Bind ViewModel.GuideSubtitle, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextTrimming="CharacterEllipsis" />
               </StackPanel>
               <Button Grid.Column="1" VerticalAlignment="Top" Command="{x:Bind ViewModel.CloseGuideCommand}" AutomationProperties.Name="{x:Bind ViewModel.S.GuideClose}"
                       ToolTipService.ToolTip="{x:Bind ViewModel.S.GuideClose}">
@@ -608,78 +635,109 @@
               </Button>
             </Grid>
 
-            <TextBlock Text="{x:Bind ViewModel.S.GuideGoalLabel}" Style="{StaticResource CaptionMutedStyle}" />
-            <Grid ColumnSpacing="6">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="1*" />
-                <ColumnDefinition Width="1*" />
-                <ColumnDefinition Width="1*" />
-              </Grid.ColumnDefinitions>
-              <ToggleButton HorizontalAlignment="Stretch" IsChecked="{x:Bind ViewModel.IsSpeedGoal, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.GuideGoalsEnabled, Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind ViewModel.SpeedGoalName}">
-                <TextBlock Text="{x:Bind ViewModel.SpeedGoalName}" TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
-              </ToggleButton>
-              <ToggleButton Grid.Column="1" HorizontalAlignment="Stretch" IsChecked="{x:Bind ViewModel.IsImpactGoal, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.GuideGoalsEnabled, Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind ViewModel.ImpactGoalName}">
-                <TextBlock Text="{x:Bind ViewModel.ImpactGoalName}" TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
-              </ToggleButton>
-              <ToggleButton Grid.Column="2" HorizontalAlignment="Stretch" IsChecked="{x:Bind ViewModel.IsReclaimGoal, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.GuideGoalsEnabled, Mode=OneWay}"
-                            AutomationProperties.Name="{x:Bind ViewModel.ReclaimGoalName}">
-                <TextBlock Text="{x:Bind ViewModel.ReclaimGoalName}" TextWrapping="Wrap" TextAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
-              </ToggleButton>
-            </Grid>
+            <StackPanel Spacing="6">
+              <TextBlock Text="{x:Bind ViewModel.S.GuideGoalLabel}" Style="{StaticResource CaptionMutedStyle}" />
+              <Grid x:Name="GoalBar" ColumnSpacing="6" Height="36">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="1*" />
+                  <ColumnDefinition Width="1*" />
+                  <ColumnDefinition Width="1*" />
+                </Grid.ColumnDefinitions>
+                <ToggleButton Grid.Column="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="6,0" IsChecked="{x:Bind ViewModel.IsSpeedGoal, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GuideGoalsEnabled, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.SpeedGoalName}" ToolTipService.ToolTip="{x:Bind ViewModel.SpeedGoalName}">
+                  <TextBlock Text="{x:Bind ViewModel.SpeedGoalShort}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                </ToggleButton>
+                <ToggleButton Grid.Column="1" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="6,0" IsChecked="{x:Bind ViewModel.IsImpactGoal, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GuideGoalsEnabled, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.ImpactGoalName}" ToolTipService.ToolTip="{x:Bind ViewModel.ImpactGoalName}">
+                  <TextBlock Text="{x:Bind ViewModel.ImpactGoalShort}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                </ToggleButton>
+                <ToggleButton Grid.Column="2" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="6,0" IsChecked="{x:Bind ViewModel.IsReclaimGoal, Mode=TwoWay}"
+                              IsEnabled="{x:Bind ViewModel.GuideGoalsEnabled, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.ReclaimGoalName}" ToolTipService.ToolTip="{x:Bind ViewModel.ReclaimGoalName}">
+                  <TextBlock Text="{x:Bind ViewModel.ReclaimGoalShort}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" TextAlignment="Center" />
+                </ToggleButton>
+              </Grid>
+            </StackPanel>
+          </StackPanel>
 
-            <TextBlock Text="{x:Bind ViewModel.GuideVerdict, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+          <ScrollViewer x:Name="GuideScroller" Grid.Row="1" VerticalScrollBarVisibility="Auto" Padding="16,0,8,12">
+            <StackPanel Spacing="12" Padding="0,0,8,0">
+              <TextBlock Text="{x:Bind ViewModel.GuideVerdict, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
 
-            <Border CornerRadius="8" Padding="12,10" Background="{ThemeResource NiskalaAccentSoftBrush}" BorderBrush="{ThemeResource NiskalaAccentBrush}" BorderThickness="1">
-              <StackPanel Spacing="6">
-                <Grid ColumnSpacing="8">
-                  <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                  </Grid.ColumnDefinitions>
-                  <TextBlock Text="{x:Bind ViewModel.GuideMainTitle, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
-                  <Border Grid.Column="1" Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaSurfaceBrush}" BorderThickness="0" VerticalAlignment="Center">
-                    <TextBlock Text="{x:Bind ViewModel.GuideMainFit, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NiskalaAccentBrush}" FontWeight="SemiBold" />
-                  </Border>
-                </Grid>
-                <TextBlock Text="{x:Bind ViewModel.GuideMainHint, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
-                <TextBlock Text="{x:Bind ViewModel.GuideMainMode, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap"
-                           Visibility="{x:Bind services:Format.VisibleText(ViewModel.GuideMainMode), Mode=OneWay}" />
-                <Button x:Name="ApplyGuideButton" HorizontalAlignment="Stretch" Style="{StaticResource AccentButtonStyle}" Click="OnApplyGuide"
-                        IsEnabled="{x:Bind ViewModel.CanApplyGuideNow, Mode=OneWay}" Content="{x:Bind ViewModel.S.GuideApplyRecommendation}"
-                        AutomationProperties.Name="{x:Bind ViewModel.S.GuideApplyRecommendation}" />
-              </StackPanel>
-            </Border>
-
-            <TextBlock Text="{x:Bind ViewModel.S.GuideAlternatives}" Style="{StaticResource CaptionMutedStyle}" Margin="0,4,0,0"
-                       Visibility="{x:Bind services:Format.VisibleCount(ViewModel.Strategies.Count), Mode=OneWay}" />
-            <ItemsControl ItemsSource="{x:Bind ViewModel.Strategies}" IsTabStop="False">
-              <ItemsControl.ItemTemplate>
-                <DataTemplate x:DataType="vm:StrategyRow">
-                  <Grid ColumnSpacing="10" Padding="0,8,0,6" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="0,1,0,0">
+              <Border x:Name="GuideMainCard" CornerRadius="8" Padding="12,10" Background="{ThemeResource NiskalaAccentSoftBrush}" BorderBrush="{ThemeResource NiskalaAccentBrush}" BorderThickness="1">
+                <StackPanel Spacing="6">
+                  <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="*" />
                       <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <StackPanel Spacing="3">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                        <Border Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaAccentSoftBrush}" BorderThickness="0" VerticalAlignment="Center">
-                          <TextBlock Text="{x:Bind FitText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NiskalaAccentBrush}" />
-                        </Border>
-                      </StackPanel>
-                      <TextBlock Text="{x:Bind Hint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
-                      <TextBlock Text="{x:Bind ModeText}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" Visibility="{x:Bind services:Format.Visible(CanApply)}" />
-                    </StackPanel>
-                    <Button Grid.Column="1" VerticalAlignment="Center" Content="{x:Bind ApplyText}" Command="{x:Bind Apply}"
-                            AutomationProperties.Name="{x:Bind Title}" Visibility="{x:Bind services:Format.Visible(CanApply)}" />
+                    <TextBlock Text="{x:Bind ViewModel.GuideMainTitle, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+                    <Border Grid.Column="1" Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaSurfaceBrush}" BorderThickness="0" VerticalAlignment="Center">
+                      <TextBlock Text="{x:Bind ViewModel.GuideMainFit, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NiskalaAccentBrush}" FontWeight="SemiBold" />
+                    </Border>
                   </Grid>
-                </DataTemplate>
-              </ItemsControl.ItemTemplate>
-            </ItemsControl>
-          </StackPanel>
-        </ScrollViewer>
+                  <TextBlock Text="{x:Bind ViewModel.GuideMainHint, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                  <TextBlock Text="{x:Bind ViewModel.GuideMainMode, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap"
+                             Visibility="{x:Bind services:Format.VisibleText(ViewModel.GuideMainMode), Mode=OneWay}" />
+                </StackPanel>
+              </Border>
+
+              <Expander x:Name="AlternativesExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsExpanded="False" Padding="12,4,12,8"
+                        Header="{x:Bind ViewModel.S.GuideAlternatives}" AutomationProperties.Name="{x:Bind ViewModel.S.GuideAlternatives}"
+                        Visibility="{x:Bind services:Format.VisibleCount(ViewModel.Strategies.Count), Mode=OneWay}">
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Strategies}" IsTabStop="False">
+                  <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:StrategyRow">
+                      <Grid ColumnSpacing="10" Padding="0,8,0,6" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="0,0,0,1">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="*" />
+                          <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Spacing="3">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                            <Border Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaAccentSoftBrush}" BorderThickness="0" VerticalAlignment="Center">
+                              <TextBlock Text="{x:Bind FitText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NiskalaAccentBrush}" />
+                            </Border>
+                          </StackPanel>
+                          <TextBlock Text="{x:Bind Hint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+                          <TextBlock Text="{x:Bind ModeText}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" Visibility="{x:Bind services:Format.Visible(CanApply)}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" VerticalAlignment="Center" Content="{x:Bind ApplyText}" Command="{x:Bind Apply}"
+                                AutomationProperties.Name="{x:Bind Title}" Visibility="{x:Bind services:Format.Visible(CanApply)}" />
+                      </Grid>
+                    </DataTemplate>
+                  </ItemsControl.ItemTemplate>
+                </ItemsControl>
+              </Expander>
+            </StackPanel>
+          </ScrollViewer>
+
+          <Border x:Name="GuideFooter" Grid.Row="2" Padding="16,12" CornerRadius="0,0,10,10" Background="{ThemeResource NiskalaSurfaceRaisedBrush}"
+                  BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="10">
+              <Grid ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Button x:Name="ApplyGuideButton" HorizontalAlignment="Stretch" Style="{StaticResource AccentButtonStyle}" Click="OnApplyGuide"
+                        IsEnabled="{x:Bind ViewModel.CanApplyGuideNow, Mode=OneWay}" Content="{x:Bind ViewModel.S.GuideApplyRecommendation}"
+                        AutomationProperties.Name="{x:Bind ViewModel.S.GuideApplyRecommendation}" />
+                <Button x:Name="AnalyzeOnlyButton" Grid.Column="1" Command="{x:Bind ViewModel.AnalyzeCommand}" Content="{x:Bind ViewModel.S.GuideAnalyzeOnly}"
+                        AutomationProperties.Name="{x:Bind ViewModel.S.GuideAnalyzeOnly}" />
+              </Grid>
+              <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <ToggleSwitch x:Name="GuideAutoSwitch" IsOn="{x:Bind ViewModel.IsAutoSelect, Mode=TwoWay}" OnContent="" OffContent="" MinWidth="0" VerticalAlignment="Center"
+                              IsEnabled="{x:Bind ViewModel.CanPick, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.S.GuideAutoToggle}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.S.GuideAutoToggle}" Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" VerticalAlignment="Center" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </Grid>
       </Border>
     </Grid>
   </Grid>

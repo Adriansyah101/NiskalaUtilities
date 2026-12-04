@@ -244,7 +244,8 @@ public sealed class DriveOptimizerPageTests
         var summary = new DriveSummary(1_000_000, 400_000, 1_200, 34, 120, 12.5, 500_000, 100, 1_000, 100, 4, 2, 1);
         IReadOnlyList<SummaryRow> rows = DriveOptimizerViewModel.SummaryRows(Strings.For(false), Volume(MediaKind.Hdd), summary, DateTimeOffset.Now);
 
-        Assert.Equal(15, rows.Count);
+        Assert.Equal(16, rows.Count);
+        Assert.Contains(rows, r => r.Label == "Paging / swap files");
         Assert.All(rows, r => Assert.False(string.IsNullOrWhiteSpace(r.Label) || string.IsNullOrWhiteSpace(r.Value)));
         Assert.Contains(rows, r => r.Label == "Excess fragments" && r.Value == "120");
         Assert.Contains(rows, r => r.Label == "Largest free block" && r.Value.Contains("GB", StringComparison.Ordinal));

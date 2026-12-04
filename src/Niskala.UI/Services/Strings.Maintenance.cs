@@ -62,7 +62,6 @@ public sealed partial class Strings
     public string SystemJunk => T("System junk", "Sampah sistem");
     public string BrowserCaches => T("Browser caches", "Cache peramban");
     public string HeavyStartup => T("Heavy startup items", "Item startup berat");
-    public string SwitchOff => T("Switch off", "Matikan");
     public string CleanConfirm => T(
         "Clean the chosen items? Caches are deleted, personal traces go to the Recycle Bin, and the journal records every rule.",
         "Bersihkan item yang dipilih? Cache dihapus, jejak pribadi masuk Recycle Bin, dan jurnal mencatat setiap aturan.");
@@ -120,6 +119,7 @@ public sealed partial class Strings
         CleanCategory.CrashDumps or CleanCategory.ErrorReports => "",
         CleanCategory.ThumbnailCache => "",
         CleanCategory.DeliveryOptimization => "",
+        CleanCategory.LogFiles => "",
         _ => "",
     };
 
