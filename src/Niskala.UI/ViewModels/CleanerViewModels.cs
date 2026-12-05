@@ -86,14 +86,16 @@ public sealed partial class QuickScanViewModel : TaskViewModel
 
     public HindranceRowCollection Startup { get; } = [];
 
-    [ObservableProperty]
-    public partial string SystemTotal { get; set; } = "—";
+    public const string NoTotal = "-";
 
     [ObservableProperty]
-    public partial string BrowserTotal { get; set; } = "—";
+    public partial string SystemTotal { get; set; } = NoTotal;
 
     [ObservableProperty]
-    public partial string StartupTotal { get; set; } = "—";
+    public partial string BrowserTotal { get; set; } = NoTotal;
+
+    [ObservableProperty]
+    public partial string StartupTotal { get; set; } = NoTotal;
 
     [ObservableProperty]
     public partial string Locked { get; set; } = string.Empty;
@@ -107,7 +109,7 @@ public sealed partial class QuickScanViewModel : TaskViewModel
     public partial bool HasResults { get; set; }
 
     [ObservableProperty]
-    public partial bool CreateRestorePoint { get; set; } = true;
+    public partial bool CreateRestorePoint { get; set; } = !AppPrefs.Current.SkipRestorePoints;
 
     public string StartupEmpty => !StartupScanned ? S.StartupIdle : Startup.Count == 0 ? S.StartupNone : string.Empty;
 
@@ -248,7 +250,7 @@ public sealed partial class SelectiveCleanViewModel : TaskViewModel
     public partial bool Permanent { get; set; }
 
     [ObservableProperty]
-    public partial bool CreateRestorePoint { get; set; } = true;
+    public partial bool CreateRestorePoint { get; set; } = !AppPrefs.Current.SkipRestorePoints;
 
     [ObservableProperty]
     public partial string Summary { get; set; } = string.Empty;

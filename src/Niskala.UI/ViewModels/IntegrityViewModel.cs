@@ -77,14 +77,12 @@ public sealed partial class IntegrityCategory : ObservableObject
     public partial int? Found { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ExpandGlyph))]
     public partial bool IsExpanded { get; set; } = true;
 
     public string CountText => IsOn ? Strings.Current.FindingCount(Found) : Strings.Current.CheckOff;
 
     public bool ShowsRows => IsOn && Rows.Count > 0;
 
-    public string ExpandGlyph => IsExpanded ? "" : "";
 
     public IEnumerable<IssueRow> Active => IsOn ? Rows : [];
 
@@ -124,6 +122,20 @@ public sealed partial class IntegrityCategory : ObservableObject
     private void ToggleExpanded() => IsExpanded = !IsExpanded;
 }
 
+public sealed partial class ExclusionRow(IntegrityViewModel owner, RegistryExclusion exclusion)
+{
+    public RegistryExclusion Exclusion { get; } = exclusion;
+
+    public string Place => Exclusion.ValueName is { Length: > 0 } value ? $"{Exclusion.Path} → {value}" : Exclusion.Path;
+
+    public string Kind => Strings.Current.IssueKind(Exclusion.Kind);
+
+    public string RestoreText => Strings.Current.ExclusionRestore;
+
+    [RelayCommand]
+    private void Restore() => owner.Restore(this);
+}
+
 public sealed partial class IntegrityViewModel : TaskViewModel
 {
     private readonly RegistryExclusionStore _exclusions = NiskalaHost.CreateRegistryExclusions();
@@ -149,7 +161,7 @@ public sealed partial class IntegrityViewModel : TaskViewModel
     public partial string Summary { get; set; } = string.Empty;
 
     [ObservableProperty]
-    public partial bool CreateRestorePoint { get; set; } = true;
+    public partial bool CreateRestorePoint { get; set; } = !AppPrefs.Current.SkipRestorePoints;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EmptyText))]
@@ -162,6 +174,44 @@ public sealed partial class IntegrityViewModel : TaskViewModel
     public string IgnoredText => S.IgnoredCount(IgnoredTotal);
 
     public bool HasIgnored => IgnoredTotal > 0;
+
+    public ExclusionRowCollection Exclusions { get; } = [];
+
+    public void LoadExclusions()
+    {
+        Exclusions.Clear();
+        try
+        {
+            foreach (RegistryExclusion exclusion in _exclusions.Load().OrderBy(e => e.Path, StringComparer.OrdinalIgnoreCase))
+            {
+                Exclusions.Add(new ExclusionRow(this, exclusion));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Error = ex.Message;
+        }
+
+        IgnoredTotal = Exclusions.Count;
+    }
+
+    internal void Restore(ExclusionRow row)
+    {
+        Error = string.Empty;
+        try
+        {
+            _exclusions.Remove(row.Exclusion);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Error = ex.Message;
+            return;
+        }
+
+        Exclusions.Remove(row);
+        IgnoredTotal = Exclusions.Count;
+        Info = S.ExclusionRestored(row.Place);
+    }
 
     public bool HasFixable => Categories.SelectMany(c => c.Active).Any(r => r.IsChecked && r.Fixable);
 
@@ -245,6 +295,7 @@ public sealed partial class IntegrityViewModel : TaskViewModel
         try
         {
             int count = _exclusions.Clear();
+            Exclusions.Clear();
             IgnoredTotal = 0;
             Info = S.IgnoreCleared(count);
         }

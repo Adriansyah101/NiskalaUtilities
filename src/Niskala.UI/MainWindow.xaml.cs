@@ -42,6 +42,7 @@ public sealed partial class MainWindow : Window
         nint handle = Win32Interop.GetWindowFromWindowId(AppWindow.Id);
         _handle = handle;
         Pickers.Owner = handle;
+        FileDropNative.Attach(handle, OnFilesDropped);
         double scale = WindowNative.Scale(handle);
         PixelRect work = WorkArea();
         ApplyMinimum(work, scale);
@@ -296,5 +297,15 @@ public sealed partial class MainWindow : Window
         var rect = new RectInt32((int)(bounds.X * scale), (int)(bounds.Y * scale), (int)(bounds.Width * scale), (int)(bounds.Height * scale));
         InputNonClientPointerSource.GetForWindowId(AppWindow.Id).SetRegionRects(NonClientRegionKind.Passthrough, [rect]);
         CaptionColumn.Width = new GridLength(AppWindow.TitleBar.RightInset / scale);
+    }
+
+    private async void OnFilesDropped(IReadOnlyList<string> files)
+    {
+        if (_services.Navigation.Selected != Section.Picker || !files.Any(TargetPickerViewModel.IsDroppable))
+        {
+            return;
+        }
+
+        await _services.Picker.DropAsync(files);
     }
 }

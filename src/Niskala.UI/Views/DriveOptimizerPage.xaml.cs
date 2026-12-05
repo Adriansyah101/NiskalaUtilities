@@ -67,12 +67,22 @@ public sealed partial class DriveOptimizerPage : UserControl
         }
     }
 
-    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
+    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
         ViewModel.Tab = sender.SelectedItem == FragmentsTab ? DriveOptimizerViewModel.TabFragments
             : sender.SelectedItem == SummaryTab ? DriveOptimizerViewModel.TabSummary
             : DriveOptimizerViewModel.TabMap;
+        Motion.Enter(sender.SelectedItem == FragmentsTab ? FragmentsPanel : sender.SelectedItem == SummaryTab ? SummaryPanel : MapPanel);
+    }
 
     private void OnBannerClosed(InfoBar sender, InfoBarClosedEventArgs args) => ViewModel.Banner.Clear();
+
+    private void OnAlternativesClick(object sender, RoutedEventArgs e)
+    {
+        bool open = !AlternativesExpander.IsExpanded;
+        AlternativesExpander.IsExpanded = open;
+        AlternativesChevron.IsExpanded = open;
+    }
 
     private void OnPrimary(object sender, RoutedEventArgs e)
     {

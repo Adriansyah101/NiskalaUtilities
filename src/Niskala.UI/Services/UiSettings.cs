@@ -11,14 +11,39 @@ public sealed record UiSettings
 
     public bool SkipUpdateCheck { get; init; }
 
+    public bool SkipInstallerWatch { get; init; }
+
     public string Language { get; init; } = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "id" ? IndonesianCode : EnglishCode;
 
     public string Page { get; init; } = nameof(Section.Apps);
+
+    public string? SettingsTab { get; init; }
+
+    public bool SkipSafeModeDrivers { get; init; }
+
+    public bool SkipRestorePoints { get; init; }
+
+    public bool HideRegistryApps { get; init; }
+
+    public bool HideMsiApps { get; init; }
+
+    public bool HideStoreApps { get; init; }
+
+    public bool SkipFolderSizes { get; init; }
+
+    public bool HideMicrosoftResources { get; init; }
+
+    public bool HideWindowsResources { get; init; }
+
+    public bool HideProtectedProcesses { get; init; }
+
+    public bool ResumeOnExit { get; init; }
 
     [JsonIgnore]
     public bool Indonesian => Language == IndonesianCode;
 
     public const string EnglishCode = "en";
+    public const string LegacyUpdatesPage = "Updates";
     public const string IndonesianCode = "id";
 
     private static readonly (Section Section, string Id)[] Pages =
@@ -33,14 +58,22 @@ public sealed record UiSettings
         (Section.Suspend, nameof(Section.Suspend)),
         (Section.Drives, nameof(Section.Drives)),
         (Section.Repair, nameof(Section.Repair)),
+        (Section.DisplayDrivers, nameof(Section.DisplayDrivers)),
         (Section.History, nameof(Section.History)),
-        (Section.Updates, nameof(Section.Updates)),
+        (Section.Settings, nameof(Section.Settings)),
     ];
 
     public static IReadOnlyList<Section> KnownPages { get; } = [.. Pages.Select(p => p.Section)];
 
+    public static Section StartPage(string? page, bool displayDrivers) => displayDrivers ? Section.DisplayDrivers : StartPage(page);
+
     public static Section StartPage(string? page)
     {
+        if (string.Equals(page, LegacyUpdatesPage, StringComparison.Ordinal))
+        {
+            return Section.Settings;
+        }
+
         foreach ((Section section, string id) in Pages)
         {
             if (string.Equals(id, page, StringComparison.Ordinal))
@@ -69,6 +102,7 @@ public sealed record UiSettings
     {
         Page = PageId(StartPage(Page)),
         Language = Language == IndonesianCode ? IndonesianCode : EnglishCode,
+        SettingsTab = SettingsTabs.Id(SettingsTabs.Parse(SettingsTab)),
     };
 
     private static string File => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Niskala", "ui-settings.json");

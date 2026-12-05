@@ -15,10 +15,13 @@ using Niskala.Guardian.Restore;
 using Niskala.Guardian.RestorePoints;
 using Niskala.Guardian.Settings;
 using Niskala.Guardian.Startup;
+using Niskala.Interop.Power;
+using Niskala.Optimizer.Battery;
 using Niskala.Optimizer.Drives;
 using Niskala.Optimizer.Processes;
 using Niskala.Optimizer.Resources;
 using Niskala.Repair;
+using Niskala.Repair.Drivers;
 using Niskala.Scanner.Detection;
 using Niskala.Scanner.Fingerprints;
 using Niskala.Scanner.Icons;
@@ -260,6 +263,30 @@ public sealed class NiskalaHost : IDisposable
     public SizeQueue CreateSizeQueue() => SizeQueue.Create(new DiskKindProbe(), FolderSizeCache.Load(FolderSizeCache.DefaultFile, Logger<FolderSizeCache>()));
 
     public UpdateService CreateUpdateService() => new(Logger<UpdateService>());
+
+    public static string System32 => Environment.GetFolderPath(Environment.SpecialFolder.System);
+
+    public DriverCleanRunner CreateDriverCleanRunner() => new(
+        SystemDisplay.Instance,
+        new DisplayDriverActions(CreateRestorePointService(), CreateLeftoverCleaner(), new PackageManagerRemover(Logger<PackageManagerRemover>())),
+        System32,
+        Logger<DriverCleanRunner>());
+
+    public SafeModeBoot CreateSafeModeBoot(string? launcher = null) =>
+        new(new SystemSafeBootPlatform(System32, SystemSafeBootPlatform.DefaultMarkerPath), System32, Logger<SafeModeBoot>(), launcher);
+
+    public ChargeLimitService CreateChargeLimitService() => new(
+        BatteryNative.ReadAll,
+        [new ThresholdController(SystemThresholdDevice.Instance), new ConservationController(SystemConservationDevice.Instance)],
+        new ChargeLimitStore(ChargeLimitStore.DefaultPath, Logger<ChargeLimitStore>()),
+        Logger<ChargeLimitService>());
+
+    public DriverOptionsStore CreateDriverOptionsStore() => new(DriverOptionsStore.DefaultPath, Logger<DriverOptionsStore>());
+
+    public TransactionRecord ApplyDriverUpdatePolicy(bool prevent) => CreateSettingsEditor().Apply(
+        WindowsUpdateDrivers.SubjectId,
+        "Windows Update",
+        prevent ? WindowsUpdateDrivers.Prevent() : WindowsUpdateDrivers.Defaults());
 
     public void Dispose() => LoggerFactory.Dispose();
 

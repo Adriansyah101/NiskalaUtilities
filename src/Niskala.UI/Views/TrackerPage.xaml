@@ -15,10 +15,39 @@
       <RowDefinition Height="*" />
     </Grid.RowDefinitions>
 
-    <StackPanel>
-      <TextBlock Text="{x:Bind ViewModel.S.TrackerTitle}" Style="{StaticResource PageTitleStyle}" />
-      <TextBlock Text="{x:Bind ViewModel.S.TrackerSubtitle}" Style="{StaticResource CaptionMutedStyle}" />
-    </StackPanel>
+    <Grid ColumnSpacing="12">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="*" />
+        <ColumnDefinition Width="Auto" />
+      </Grid.ColumnDefinitions>
+      <StackPanel>
+        <TextBlock Text="{x:Bind ViewModel.S.TrackerTitle}" Style="{StaticResource PageTitleStyle}" />
+        <TextBlock Text="{x:Bind ViewModel.S.TrackerSubtitle}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+      </StackPanel>
+      <Button x:Name="TrackerOptionsButton" VerticalAlignment="Top" AutomationProperties.Name="{x:Bind ViewModel.S.TrackerOptions}" Grid.Column="1">
+        <Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <FontIcon Glyph="&#xE713;" FontSize="14" />
+            <TextBlock Text="{x:Bind ViewModel.S.TrackerOptions}" />
+          </StackPanel>
+        </Grid>
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight">
+            <StackPanel x:Name="TrackerOptionsPanel" Spacing="12" MinWidth="300" MaxWidth="420">
+              <TextBlock Text="{x:Bind ViewModel.S.TrackerOptions}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+              <StackPanel Spacing="2">
+                <ToggleSwitch x:Name="ExplorerMenuSwitch" Header="{x:Bind ViewModel.S.SettingTrackVerb}" IsOn="{x:Bind ViewModel.ExplorerMenu, Mode=TwoWay}" />
+                <TextBlock Text="{x:Bind ViewModel.S.SettingTrackVerbHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Spacing="2">
+                <ToggleSwitch x:Name="WatchInstallersSwitch" Header="{x:Bind ViewModel.S.SettingInstallerWatch}" IsOn="{x:Bind ViewModel.WatchInstallers, Mode=TwoWay}" />
+                <TextBlock Text="{x:Bind ViewModel.S.SettingInstallerWatchHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
+    </Grid>
 
     <StackPanel Grid.Row="1" Spacing="8">
       <InfoBar Severity="Error" IsClosable="True" Message="{x:Bind ViewModel.Error, Mode=OneWay}" IsOpen="{x:Bind services:Format.HasText(ViewModel.Error), Mode=OneWay}" />
@@ -182,7 +211,34 @@
                 </DataTemplate>
               </ItemsControl.ItemTemplate>
             </ItemsControl>
-            <TextBlock Grid.Row="2" Text="{x:Bind ViewModel.S.Changes}" Style="{StaticResource SectionLabelStyle}" />
+            <StackPanel Grid.Row="2" Spacing="8">
+              <Grid ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="Auto" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Text="{x:Bind ViewModel.S.Changes}" Style="{StaticResource SectionLabelStyle}" VerticalAlignment="Center" />
+                <AutoSuggestBox Grid.Column="1" MaxWidth="320" HorizontalAlignment="Right" QueryIcon="Find" PlaceholderText="{x:Bind ViewModel.S.SearchChanges}"
+                                Text="{x:Bind ViewModel.ChangeQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+              </Grid>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="All" Click="OnFilterClick" IsChecked="{x:Bind ViewModel.IsFilterAll, Mode=OneWay}">
+                  <TextBlock><Run Text="{x:Bind ViewModel.S.FilterAll}" /> <Run Text="{x:Bind ViewModel.CountAll, Mode=OneWay}" Foreground="{ThemeResource NiskalaFaintBrush}" /></TextBlock>
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="Created" Click="OnFilterClick" IsChecked="{x:Bind ViewModel.IsFilterCreated, Mode=OneWay}">
+                  <TextBlock><Run Text="{x:Bind ViewModel.S.FilterCreated}" /> <Run Text="{x:Bind ViewModel.CountCreated, Mode=OneWay}" Foreground="{ThemeResource NiskalaFaintBrush}" /></TextBlock>
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="Modified" Click="OnFilterClick" IsChecked="{x:Bind ViewModel.IsFilterModified, Mode=OneWay}">
+                  <TextBlock><Run Text="{x:Bind ViewModel.S.FilterModified}" /> <Run Text="{x:Bind ViewModel.CountModified, Mode=OneWay}" Foreground="{ThemeResource NiskalaFaintBrush}" /></TextBlock>
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="Deleted" Click="OnFilterClick" IsChecked="{x:Bind ViewModel.IsFilterDeleted, Mode=OneWay}">
+                  <TextBlock><Run Text="{x:Bind ViewModel.S.FilterDeleted}" /> <Run Text="{x:Bind ViewModel.CountDeleted, Mode=OneWay}" Foreground="{ThemeResource NiskalaFaintBrush}" /></TextBlock>
+                </ToggleButton>
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="Registry" Click="OnFilterClick" IsChecked="{x:Bind ViewModel.IsFilterRegistry, Mode=OneWay}">
+                  <TextBlock><Run Text="{x:Bind ViewModel.S.FilterRegistry}" /> <Run Text="{x:Bind ViewModel.CountRegistry, Mode=OneWay}" Foreground="{ThemeResource NiskalaFaintBrush}" /></TextBlock>
+                </ToggleButton>
+              </StackPanel>
+            </StackPanel>
             <ListView Grid.Row="3" ItemsSource="{x:Bind ViewModel.Changes, Mode=OneWay}" SelectionMode="None">
               <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:ChangeRow">

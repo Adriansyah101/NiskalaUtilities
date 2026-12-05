@@ -60,6 +60,56 @@ public sealed partial class AppsPage : UserControl
         }
     }
 
+    private async void OnExportClick(object sender, RoutedEventArgs e)
+    {
+        if (Pickers.AppList(ViewModel.S.ExportFileName) is { } file)
+        {
+            await ViewModel.ExportAsync(file.Path);
+        }
+    }
+
+    private static AppItem? ItemOf(object sender) => (sender as FrameworkElement)?.DataContext as AppItem;
+
+    private void OnMenuUninstall(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item)
+        {
+            ViewModel.Open(item.App, FlowKind.Uninstall);
+        }
+    }
+
+    private void OnMenuForce(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item)
+        {
+            ViewModel.Open(item.App, FlowKind.Force);
+        }
+    }
+
+    private void OnMenuModify(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item)
+        {
+            ViewModel.Modify(item);
+        }
+    }
+
+    private void OnMenuFolder(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item)
+        {
+            ViewModel.OpenInstallFolder(item);
+        }
+    }
+
+    private void OnMenuRegistry(object sender, RoutedEventArgs e)
+    {
+        if (ItemOf(sender) is { } item)
+        {
+            ViewModel.OpenRegistry(item);
+        }
+    }
+
     private void OnSortClick(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement { Tag: string tag } && Enum.TryParse(tag, out AppSort sort))

@@ -10,6 +10,8 @@ namespace Niskala.UI.ViewModels;
 
 public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
 {
+    public const string NoVersion = "-";
+
     private readonly UiServices _services;
     private readonly Lazy<UpdateService> _updater;
     private readonly IReadOnlyList<ReleaseEntry> _bundled = ReleaseNotesParser.Parse(PatchNotes.Bundled());
@@ -67,7 +69,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
     public partial bool IsAvailable { get; set; }
 
     [ObservableProperty]
-    public partial string Latest { get; set; } = "—";
+    public partial string Latest { get; set; } = NoVersion;
 
     [ObservableProperty]
     public partial string Status { get; set; } = string.Empty;
@@ -116,7 +118,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
             return;
         }
 
-        _services.Navigate(Section.Updates);
+        _services.Settings.ShowUpdates();
         if (choice == UpdatePromptChoice.UpdateNow && ApplyCommand.CanExecute(null))
         {
             ApplyCommand.Execute(null);
@@ -218,7 +220,7 @@ public sealed partial class UpdatesViewModel : ObservableObject, IDisposable
             UpdateCheck check = await _updater.Value.CheckAsync(CancellationToken.None);
             _check = check;
             IsAvailable = check.IsAvailable && check.Assets.IsComplete;
-            Latest = check.Latest?.ToString() ?? "—";
+            Latest = check.Latest?.ToString() ?? NoVersion;
             Page = check.Page?.AbsoluteUri ?? string.Empty;
             ShowNotes();
             Status = check.Published is { } published

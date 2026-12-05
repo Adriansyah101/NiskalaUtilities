@@ -96,6 +96,32 @@
               <TextBlock Text="{x:Bind ViewModel.SelectedCommandLine, Mode=OneWay}" Style="{StaticResource MonoTextStyle}" Foreground="{ThemeResource NiskalaAccentBrush}" TextWrapping="Wrap" />
             </StackPanel>
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
+              <Button x:Name="RepairSourceButton" VerticalAlignment="Top" AutomationProperties.Name="{x:Bind ViewModel.S.RepairSourceButton}" Visibility="{x:Bind services:Format.Visible(ViewModel.AcceptsSource), Mode=OneWay}">
+                <Grid>
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE8B7;" FontSize="14" />
+                    <TextBlock Text="{x:Bind ViewModel.S.RepairSourceButton}" />
+                  </StackPanel>
+                  <Ellipse x:Name="RepairSourceButtonBadge" Width="8" Height="8" Margin="0,-6,-10,0" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{ThemeResource NiskalaAccentBrush}"
+                           Visibility="{x:Bind services:Format.Visible(ViewModel.HasSource), Mode=OneWay}" />
+                </Grid>
+                <Button.Flyout>
+                  <Flyout Placement="BottomEdgeAlignedRight">
+                    <StackPanel x:Name="RepairSourcePanel" Spacing="12" MinWidth="300" MaxWidth="420">
+                      <TextBlock Text="{x:Bind ViewModel.S.RepairSourceTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                      <TextBlock x:Name="SourceLine" Text="{x:Bind ViewModel.SourceText, Mode=OneWay}" Style="{StaticResource MonoTextStyle}" TextWrapping="Wrap" />
+                      <TextBlock Text="{x:Bind ViewModel.S.RepairSourceHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+                      <TextBlock Text="{x:Bind ViewModel.SourceProblem, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" Foreground="{ThemeResource NiskalaDangerBrush}" TextWrapping="Wrap"
+                                 Visibility="{x:Bind services:Format.VisibleText(ViewModel.SourceProblem), Mode=OneWay}" />
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="{x:Bind ViewModel.S.RepairSourceBrowse}" Click="OnPickSource" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
+                        <Button Content="{x:Bind ViewModel.S.RepairSourceClear}" Command="{x:Bind ViewModel.ClearSourceCommand}"
+                                Visibility="{x:Bind services:Format.Visible(ViewModel.HasSource), Mode=OneWay}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
+                      </StackPanel>
+                    </StackPanel>
+                  </Flyout>
+                </Button.Flyout>
+              </Button>
               <Button x:Name="RunButton" Style="{StaticResource AccentButtonStyle}" Click="OnRun" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}"
                       AutomationProperties.Name="{x:Bind ViewModel.S.RepairRun}">
                 <StackPanel Orientation="Horizontal" Spacing="8">
@@ -107,32 +133,6 @@
             </StackPanel>
           </Grid>
 
-          <Border Grid.Row="1" CornerRadius="8" Padding="12,10" Background="{ThemeResource NiskalaSurfaceRaisedBrush}" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="1"
-                  Visibility="{x:Bind services:Format.Visible(ViewModel.AcceptsSource), Mode=OneWay}">
-            <Grid ColumnSpacing="12" RowSpacing="4">
-              <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="Auto" />
-              </Grid.ColumnDefinitions>
-              <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
-              </Grid.RowDefinitions>
-              <StackPanel Spacing="2">
-                <TextBlock Text="{x:Bind ViewModel.S.RepairSourceTitle}" Style="{StaticResource SectionLabelStyle}" />
-                <TextBlock Text="{x:Bind ViewModel.SourceText, Mode=OneWay}" Style="{StaticResource MonoTextStyle}" TextWrapping="Wrap" />
-              </StackPanel>
-              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Top">
-                <Button Content="{x:Bind ViewModel.S.RepairSourceBrowse}" Click="OnPickSource" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
-                <Button Content="{x:Bind ViewModel.S.RepairSourceClear}" Command="{x:Bind ViewModel.ClearSourceCommand}"
-                        Visibility="{x:Bind services:Format.Visible(ViewModel.HasSource), Mode=OneWay}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
-              </StackPanel>
-              <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{x:Bind ViewModel.S.RepairSourceHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
-              <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{x:Bind ViewModel.SourceProblem, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}"
-                         Foreground="{ThemeResource NiskalaDangerBrush}" TextWrapping="Wrap" Visibility="{x:Bind services:Format.VisibleText(ViewModel.SourceProblem), Mode=OneWay}" />
-            </Grid>
-          </Border>
 
           <Grid Grid.Row="2" ColumnSpacing="12">
             <Grid.ColumnDefinitions>

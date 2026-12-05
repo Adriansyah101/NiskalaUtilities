@@ -113,7 +113,7 @@ public sealed class ReleaseNotesParserTests
     {
         IReadOnlyList<ReleaseEntry> entries = ReleaseNotesParser.Parse(PatchNotes.Embedded());
 
-        Assert.Equal("0.3.6", entries[0].Version);
+        Assert.Equal("0.4.0", entries[0].Version);
         Assert.Equal([ReleaseCategory.Added, ReleaseCategory.Improved, ReleaseCategory.Fixed], entries[0].Sections.Select(s => s.Category));
         Assert.All(entries, e =>
         {

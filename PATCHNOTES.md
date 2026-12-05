@@ -2,6 +2,23 @@
 
 What changed in each release of Niskala Utilities, newest first.
 
+## v0.4.0 (2026-12-05)
+
+### Added
+
+- **Display Driver Cleaner.** Removes GPU drivers or shader caches, with a Windows Update block and a one-time Safe Mode start that opens on this page.
+- **Installer prompts.** An Explorer menu entry for .exe and .msi files, and an offer to record new installers started from Downloads or the temp folder.
+- **Settings and Options.** Four Settings tabs with a 50% to 80% charge limit, and an Options button on each page for its extra settings.
+
+### Improved
+
+- **Target Picker.** Points at pinned taskbar buttons too, and takes .exe or .lnk files dropped on its card.
+- **Apps page.** Games and Tracked filters, a right-click menu per row, Startup badges and export to CSV, JSON or HTML.
+
+### Fixed
+
+- **Tracked uninstalls.** Leftovers that the install log did not list are now found by the leftover scan as well.
+
 ## v0.3.6 (2026-12-04)
 
 ### Added

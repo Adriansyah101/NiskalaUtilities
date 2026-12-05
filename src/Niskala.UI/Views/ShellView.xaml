@@ -43,7 +43,12 @@
                   <FontIcon x:Name="Icon" Glyph="{TemplateBinding Glyph}" FontSize="16" Foreground="{ThemeResource NiskalaMutedBrush}" />
                   <TextBlock x:Name="Text" Grid.Column="1" Text="{TemplateBinding Label}" FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}"
                              Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
-                  <FontIcon x:Name="Trailing" Grid.Column="2" Glyph="{TemplateBinding TrailingGlyph}" FontSize="10" Foreground="{ThemeResource NiskalaFaintBrush}" />
+                  <FontIcon x:Name="Trailing" Grid.Column="2" Glyph="{TemplateBinding TrailingGlyph}" FontSize="10" Foreground="{ThemeResource NiskalaFaintBrush}"
+                            RenderTransformOrigin="0.5,0.5">
+                    <FontIcon.RenderTransform>
+                      <RotateTransform x:Name="TrailingTurn" Angle="0" />
+                    </FontIcon.RenderTransform>
+                  </FontIcon>
                 </Grid>
               </Grid>
               <VisualStateManager.VisualStateGroups>
@@ -118,6 +123,21 @@
                     </VisualState.Setters>
                   </VisualState>
                 </VisualStateGroup>
+                <VisualStateGroup x:Name="FoldStates">
+                  <VisualStateGroup.Transitions>
+                    <VisualTransition GeneratedDuration="0:0:0.2">
+                      <VisualTransition.GeneratedEasingFunction>
+                        <CubicEase EasingMode="EaseOut" />
+                      </VisualTransition.GeneratedEasingFunction>
+                    </VisualTransition>
+                  </VisualStateGroup.Transitions>
+                  <VisualState x:Name="Folded" />
+                  <VisualState x:Name="Unfolded">
+                    <Storyboard>
+                      <DoubleAnimation Storyboard.TargetName="TrailingTurn" Storyboard.TargetProperty="Angle" To="180" Duration="0" />
+                    </Storyboard>
+                  </VisualState>
+                </VisualStateGroup>
                 <VisualStateGroup x:Name="GuideStates">
                   <VisualState x:Name="NoGuide" />
                   <VisualState x:Name="Guide">
@@ -171,7 +191,7 @@
             <DataTemplate x:DataType="vm:NavCategory">
               <StackPanel>
                 <views:NavButton Style="{StaticResource NavButtonStyle}" Glyph="{x:Bind Glyph}" Label="{x:Bind Title, Mode=OneWay}" FontWeight="SemiBold"
-                                 TrailingGlyph="{x:Bind Chevron, Mode=OneWay}" IsActive="{x:Bind IsActive, Mode=OneWay}" IsOpen="{x:Bind IsOpen, Mode=OneWay}"
+                                 TrailingGlyph="&#xE70D;" IsExpanded="{x:Bind IsExpanded, Mode=OneWay}" IsActive="{x:Bind IsActive, Mode=OneWay}" IsOpen="{x:Bind IsOpen, Mode=OneWay}"
                                  IsCompact="{x:Bind IsCompact, Mode=OneWay}" Height="{x:Bind ButtonHeight, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Title, Mode=OneWay}"
                                  Click="OnCategoryClick" />
                 <views:Accordion IsExpanded="{x:Bind ShowPages, Mode=OneWay}">
@@ -192,23 +212,25 @@
 
       <StackPanel Grid.Row="2" Spacing="2" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="0,1,0,0" Padding="0,6,0,0" XYFocusKeyboardNavigation="Enabled">
         <Grid>
-          <views:NavButton Style="{StaticResource NavButtonStyle}" Glyph="{x:Bind Nav.Updates.Glyph}" Label="{x:Bind Nav.Updates.Title, Mode=OneWay}"
-                           IsActive="{x:Bind Nav.Updates.IsSelected, Mode=OneWay}" IsCompact="{x:Bind Nav.IsCompact, Mode=OneWay}" Click="OnUpdatesClick"
-                           Height="{x:Bind Nav.Updates.ButtonHeight, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Nav.Updates.Title, Mode=OneWay}"
-                           IsEnabled="{x:Bind Nav.IsUnlocked, Mode=OneWay}" />
+          <views:NavButton x:Name="SettingsButton" Style="{StaticResource NavButtonStyle}" Glyph="{x:Bind Nav.Settings.Glyph}" Label="{x:Bind Nav.Settings.Title, Mode=OneWay}"
+                           IsActive="{x:Bind Nav.Settings.IsSelected, Mode=OneWay}" IsCompact="{x:Bind Nav.IsCompact, Mode=OneWay}" Click="OnSettingsClick"
+                           Height="{x:Bind Nav.Settings.ButtonHeight, Mode=OneWay}" ToolTipService.ToolTip="{x:Bind Nav.Settings.Title, Mode=OneWay}"
+                           AutomationProperties.Name="{x:Bind Nav.Settings.Title, Mode=OneWay}" IsEnabled="{x:Bind Nav.IsUnlocked, Mode=OneWay}" />
           <InfoBadge Style="{ThemeResource AttentionDotInfoBadgeStyle}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="26,7,0,0" IsHitTestVisible="False"
                      Visibility="{x:Bind services:Format.Visible(Updates.IsAvailable), Mode=OneWay}" />
         </Grid>
-        <views:NavButton x:Name="ThemeButton" Style="{StaticResource NavButtonStyle}" Glyph="{x:Bind Nav.ThemeGlyph, Mode=OneWay}" Label="{x:Bind Nav.ThemeLabel, Mode=OneWay}"
-                         TrailingGlyph="&#xE8AB;" IsCompact="{x:Bind Nav.IsCompact, Mode=OneWay}" Height="{x:Bind Nav.CategoryButtonHeight, Mode=OneWay}"
-                         ToolTipService.ToolTip="{x:Bind Nav.ThemeHint, Mode=OneWay}" AutomationProperties.HelpText="{x:Bind Nav.ThemeHint, Mode=OneWay}" Click="OnThemeClick" />
-        <views:NavButton x:Name="LanguageButton" Style="{StaticResource NavButtonStyle}" Glyph="&#xE774;" Label="{x:Bind Nav.LanguageLabel, Mode=OneWay}"
-                         TrailingGlyph="&#xE8AB;" IsCompact="{x:Bind Nav.IsCompact, Mode=OneWay}" Height="{x:Bind Nav.CategoryButtonHeight, Mode=OneWay}"
-                         ToolTipService.ToolTip="{x:Bind Nav.LanguageHint, Mode=OneWay}" AutomationProperties.HelpText="{x:Bind Nav.LanguageHint, Mode=OneWay}" Click="OnLanguageClick" />
       </StackPanel>
     </Grid>
 
     <Border x:Name="PageHost" Grid.Column="1" Background="{ThemeResource NiskalaBackgroundBrush}" CornerRadius="8,0,0,0" />
+
+    <InfoBar Grid.Column="1" VerticalAlignment="Bottom" HorizontalAlignment="Right" Margin="24" MaxWidth="480" Severity="Informational"
+             Background="{ThemeResource NiskalaSurfaceRaisedBrush}" Title="{x:Bind S.InstallerDetectedTitle}" Message="{x:Bind Tracker.DetectedText, Mode=OneWay}"
+             IsOpen="{x:Bind Tracker.HasDetected, Mode=OneWay}" CloseButtonClick="OnInstallerBannerClose">
+      <InfoBar.ActionButton>
+        <Button x:Name="RecordDetectedButton" Style="{StaticResource AccentButtonStyle}" Content="{x:Bind S.StartRecording}" Click="OnRecordDetectedClick" />
+      </InfoBar.ActionButton>
+    </InfoBar>
 
     <Popup x:Name="PalettePopup" Grid.ColumnSpan="2" IsLightDismissEnabled="True" IsOpen="{x:Bind Palette.IsOpen, Mode=TwoWay}" Opened="OnPaletteOpened">
       <Border x:Name="PaletteCard" Width="600" MaxHeight="460" Background="{ThemeResource NiskalaSurfaceRaisedBrush}" BorderBrush="{ThemeResource NiskalaStrokeBrush}"

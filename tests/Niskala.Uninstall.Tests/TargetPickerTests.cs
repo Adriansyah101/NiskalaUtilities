@@ -21,6 +21,7 @@ public sealed class TargetPickerTests : IDisposable
     private const int Desktop = 10;
     private const int Taskbar = 20;
     private static readonly ScreenRect Monitor = new(0, 0, 1920, 1080);
+    private static readonly Guid ProgramFilesFolder = new("6d809377-6af0-444b-8957-a3773f02200e");
 
     private readonly DirectoryInfo _scratch = Directory.CreateTempSubdirectory("niskala-picker-");
 
@@ -201,6 +202,136 @@ public sealed class TargetPickerTests : IDisposable
     }
 
     [Fact]
+    public void A_taskbar_button_is_found_through_its_pinned_shortcut_and_app_id()
+    {
+        InstalledApp browser = App("reg:browser", @"C:\Apps\Browser");
+        var pin = new ShortcutTarget(@"C:\Pins\TaskBar\Browser.lnk", @"C:\Apps\Browser\browser.exe", null, null) { AppUserModelId = "Contoso.Browser" };
+        var surfaces = new FakeSurfaces
+        {
+            Buttons = [new TaskbarButton("Browser - 2 running windows", "Appid: Contoso.Browser", "Taskbar.TaskListButtonAutomationPeer", new ScreenRect(600, 1032, 648, 1080))],
+            Pins = [pin],
+        };
+        var probe = new FakeProbe { Images = { [Taskbar] = @"C:\Windows\explorer.exe" } };
+        var gated = 0;
+        var picker = new WindowPicker(probe, surfaces, skippedProcessId: 1) { HitTestGate = query => { gated++; return query(); } };
+
+        PickerHit? hit = picker.PickAt(620, 1050, [browser]);
+        PickerHit? again = picker.PickAt(630, 1050, [browser]);
+        PickerHit? bar = picker.PickAt(900, 1050, [browser]);
+
+        Assert.Equal(PickerTargetKind.TaskbarButton, hit?.Kind);
+        Assert.Equal("Browser", hit?.WindowTitle);
+        Assert.Same(browser, hit?.App);
+        Assert.Equal(PickerMatch.InstallFolder, hit?.MatchedBy);
+        Assert.Equal(pin.LinkPath, hit?.ItemPath);
+        Assert.Equal(Taskbar, hit?.Window);
+        Assert.Equal(new ScreenRect(600, 1032, 648, 1080), hit?.Bounds);
+        Assert.Equal(PickerTargetKind.TaskbarButton, again?.Kind);
+        Assert.Equal(PickerTargetKind.Window, bar?.Kind);
+        Assert.Equal(2, surfaces.ButtonQueries);
+        Assert.Equal(2, gated);
+        Assert.Equal(1, surfaces.PinReads);
+    }
+
+    [Fact]
+    public void Store_app_ids_match_the_package_family_before_the_bang()
+    {
+        InstalledApp notes = App("appx:notes", null) with
+        {
+            Sources = AppSources.Appx,
+            Package = new PackageDetails("Contoso.Notes_2.1.0.0_x64__8wekyb3d8bbwe", "Contoso.Notes_8wekyb3d8bbwe", PackageSignatureKind.Store, null, null, false),
+        };
+        var button = new TaskbarButton("Notes", "Appid: Contoso.Notes_8wekyb3d8bbwe!App", string.Empty, new ScreenRect(0, 0, 10, 10));
+
+        PickerHit hit = TaskbarPinnedResolver.Resolve(button, [], [notes], _ => null);
+
+        Assert.Same(notes, hit.App);
+        Assert.Equal(PickerMatch.AppUserModelId, hit.MatchedBy);
+        Assert.Equal("Contoso.Notes_8wekyb3d8bbwe", TaskbarPinnedResolver.PackageFamily("Contoso.Notes_8wekyb3d8bbwe!App"));
+        Assert.Null(TaskbarPinnedResolver.PackageFamily("Contoso.Browser"));
+        Assert.Null(TaskbarPinnedResolver.PackageFamily("Microsoft.Windows.Explorer"));
+    }
+
+    [Fact]
+    public void Implicit_app_ids_name_the_program_through_its_known_folder()
+    {
+        InstalledApp editor = App("reg:editor", @"C:\Program Files\Editor");
+        var button = new TaskbarButton("Editor", @"Appid: {6D809377-6AF0-444B-8957-A3773F02200E}\Editor\editor.exe", string.Empty, default);
+
+        PickerHit hit = TaskbarPinnedResolver.Resolve(button, [], [editor], f => f == ProgramFilesFolder ? @"C:\Program Files" : null);
+
+        Assert.Same(editor, hit.App);
+        Assert.Equal(@"C:\Program Files\Editor\editor.exe", hit.ImagePath, ignoreCase: true);
+        Assert.Null(TaskbarPinnedResolver.ExecutableFor("Contoso.Browser", _ => null));
+    }
+
+    [Fact]
+    public void Pins_are_matched_by_app_id_first_then_by_the_longest_name()
+    {
+        ShortcutTarget[] pins =
+        [
+            new(@"C:\Pins\Mail.lnk", @"C:\A\mail.exe", null, null),
+            new(@"C:\Pins\Mail Pro.lnk", @"C:\B\mailpro.exe", null, null),
+            new(@"C:\Pins\Other.lnk", @"C:\C\other.exe", null, null) { AppUserModelId = "Contoso.Mail" },
+        ];
+
+        Assert.Equal(@"C:\Pins\Other.lnk", TaskbarPinnedResolver.PinFor("contoso.mail", "Mail", pins)?.LinkPath);
+        Assert.Equal(@"C:\Pins\Mail Pro.lnk", TaskbarPinnedResolver.PinFor(null, "Mail Pro", pins)?.LinkPath);
+        Assert.Equal(@"C:\Pins\Mail.lnk", TaskbarPinnedResolver.PinFor("Unknown.App", "Mail", pins)?.LinkPath);
+        Assert.Null(TaskbarPinnedResolver.PinFor(null, string.Empty, pins));
+    }
+
+    [Theory]
+    [InlineData("Appid: Contoso.Browser", "Contoso.Browser")]
+    [InlineData("appid:  Contoso.Notes_8wekyb3d8bbwe!App ", "Contoso.Notes_8wekyb3d8bbwe!App")]
+    [InlineData("Appid:", null)]
+    [InlineData("StartButton", null)]
+    [InlineData(null, null)]
+    public void Taskbar_automation_ids_carry_the_app_id(string? automationId, string? expected) =>
+        Assert.Equal(expected, TaskbarButton.ParseAppUserModelId(automationId));
+
+    [Theory]
+    [InlineData("Browser - 2 running windows", "Browser")]
+    [InlineData("Mail Pro", "Mail Pro")]
+    [InlineData("Docs - Draft", "Docs - Draft")]
+    [InlineData("  ", "")]
+    public void Taskbar_labels_drop_the_running_window_count(string name, string expected) => Assert.Equal(expected, TaskbarPinnedResolver.Label(name));
+
+    [Fact]
+    public void Pinned_shortcut_files_come_from_the_taskbar_and_implicit_folders()
+    {
+        string root = Path.Combine(_scratch.FullName, "User Pinned");
+        Directory.CreateDirectory(Path.Combine(root, "TaskBar", "Nested"));
+        Directory.CreateDirectory(Path.Combine(root, "ImplicitAppShortcuts", "abc"));
+        File.WriteAllText(Path.Combine(root, "TaskBar", "Browser.lnk"), string.Empty);
+        File.WriteAllText(Path.Combine(root, "TaskBar", "notes.txt"), string.Empty);
+        File.WriteAllText(Path.Combine(root, "TaskBar", "Nested", "Deep.lnk"), string.Empty);
+        File.WriteAllText(Path.Combine(root, "ImplicitAppShortcuts", "abc", "Recent.lnk"), string.Empty);
+
+        IReadOnlyList<string> files = TaskbarAutomation.PinnedShortcutFiles(root);
+
+        Assert.Equal(["Browser.lnk", "Recent.lnk"], files.Select(Path.GetFileName).Order(StringComparer.Ordinal));
+        Assert.Empty(TaskbarAutomation.PinnedShortcutFiles(Path.Combine(_scratch.FullName, "missing")));
+        Assert.True(TaskbarAutomation.IsTaskbarClass("Shell_SecondaryTrayWnd"));
+        Assert.False(TaskbarAutomation.IsTaskbarClass("NotifyIconOverflowWindow"));
+    }
+
+    [Fact]
+    public void Shortcuts_on_disk_resolve_to_their_target_and_app()
+    {
+        InstalledApp editor = App("reg:editor2", Path.Combine(_scratch.FullName, "Editor2"));
+        string exe = Program(editor, "editor.exe");
+        string link = Shortcut("Editor2.lnk", exe);
+        ShortcutTarget target = Assert.Single(ShortcutNative.Read([link]));
+
+        PickerHit hit = TaskbarPinnedResolver.FromShortcut(target, "Editor2", default, [editor]);
+
+        Assert.Equal(exe, target.Path, ignoreCase: true);
+        Assert.Same(editor, hit.App);
+        Assert.Equal(PickerTargetKind.TaskbarButton, hit.Kind);
+    }
+
+    [Fact]
     public void Desktop_labels_find_the_user_s_item_first()
     {
         DesktopItem[] items = [new(@"C:\Users\u\Desktop\Steam.lnk", "Steam"), new(@"C:\Users\Public\Desktop\Steam.lnk", "Steam")];
@@ -316,6 +447,28 @@ public sealed class TargetPickerTests : IDisposable
 
         public ScreenRect ToScreen(nint window, ScreenRect client) =>
             new(client.Left + ClientOffset.X, client.Top + ClientOffset.Y, client.Right + ClientOffset.X, client.Bottom + ClientOffset.Y);
+
+        public IReadOnlyList<TaskbarButton> Buttons { get; init; } = [];
+
+        public IReadOnlyList<ShortcutTarget> Pins { get; init; } = [];
+
+        public int ButtonQueries { get; private set; }
+
+        public int PinReads { get; private set; }
+
+        public TaskbarButton? TaskbarButtonAt(int x, int y)
+        {
+            ButtonQueries++;
+            return Buttons.FirstOrDefault(b => b.Bounds.Contains(x, y));
+        }
+
+        public IReadOnlyList<ShortcutTarget> PinnedShortcuts()
+        {
+            PinReads++;
+            return Pins;
+        }
+
+        public string? KnownFolder(Guid folder) => folder == ProgramFilesFolder ? @"C:\Program Files" : null;
     }
 
     private sealed class FakeProcesses(params RunningProcess[] running) : IProcessControl

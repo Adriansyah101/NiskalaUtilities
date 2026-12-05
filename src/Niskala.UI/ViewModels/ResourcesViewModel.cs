@@ -112,6 +112,30 @@ public sealed partial class ResourcesViewModel : TaskViewModel
 
     public bool IsLoaded => _items.Count > 0;
 
+    public bool HideMicrosoft
+    {
+        get => AppPrefs.Current.HideMicrosoftResources;
+        set => ChangeFilter(s => s with { HideMicrosoftResources = value });
+    }
+
+    public bool HideWindows
+    {
+        get => AppPrefs.Current.HideWindowsResources;
+        set => ChangeFilter(s => s with { HideWindowsResources = value });
+    }
+
+    public static bool Keep(ResourceItem item, bool hideMicrosoft, bool hideWindows, string windowsFolder)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (hideMicrosoft && item.Publisher is { } publisher && publisher.StartsWith("Microsoft", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return !hideWindows || windowsFolder.Length == 0 || item.Program is not { Length: > 0 } program
+            || !program.StartsWith(Path.TrimEndingDirectorySeparator(windowsFolder) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+    }
+
     public static int TabOf(ResourceKind kind)
     {
         int index = Array.FindIndex(Tabs, t => t.Contains(kind));
@@ -198,7 +222,9 @@ public sealed partial class ResourcesViewModel : TaskViewModel
     {
         ResourceKind[] kinds = Tabs[Math.Clamp(Tab, 0, Tabs.Length - 1)];
         Rows.Clear();
-        foreach (ResourceItem item in _items.Where(i => kinds.Contains(i.Kind)))
+        UiSettings prefs = AppPrefs.Current;
+        string windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
+        foreach (ResourceItem item in _items.Where(i => kinds.Contains(i.Kind) && Keep(i, prefs.HideMicrosoftResources, prefs.HideWindowsResources, windows)))
         {
             var row = new ResourceRow(this, item);
             Rows.Add(row);
@@ -207,6 +233,14 @@ public sealed partial class ResourcesViewModel : TaskViewModel
 
         UpdateSummary();
         OnPropertyChanged(nameof(IsLoaded));
+    }
+
+    private void ChangeFilter(Func<UiSettings, UiSettings> change)
+    {
+        AppPrefs.Change(change);
+        OnPropertyChanged(nameof(HideMicrosoft));
+        OnPropertyChanged(nameof(HideWindows));
+        Show();
     }
 
     private void RequestIcon(ResourceRow row)

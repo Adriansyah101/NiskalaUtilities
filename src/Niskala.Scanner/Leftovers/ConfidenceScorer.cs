@@ -37,6 +37,7 @@ public sealed class ConfidenceScorer(DateOnly? installDate, IReadOnlyList<OtherA
         LeftoverSignal.SteamAppId => 90,
         LeftoverSignal.MissingProgram => 15,
         LeftoverSignal.PackageFamily => 90,
+        LeftoverSignal.DriverComponent => 100,
         _ => throw new ArgumentOutOfRangeException(nameof(signal)),
     };
 

@@ -82,6 +82,13 @@
             <HyperlinkButton Padding="0,2" Content="{x:Bind ViewModel.S.OpenFolder}" Command="{x:Bind ViewModel.OpenFolderCommand}"
                              Visibility="{x:Bind services:Format.Visible(ViewModel.HasLocation), Mode=OneWay}" />
           </StackPanel>
+          <TextBlock Text="{x:Bind ViewModel.S.TrackedHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" Foreground="{ThemeResource NiskalaAccentBrush}"
+                     Visibility="{x:Bind services:Format.Visible(ViewModel.IsTracked), Mode=OneWay}" />
+          <StackPanel Spacing="6" Visibility="{x:Bind services:Format.Visible(ViewModel.HasStartup), Mode=OneWay}">
+            <TextBlock Text="{x:Bind ViewModel.S.StartupBadge}" Style="{StaticResource SectionLabelStyle}" />
+            <TextBlock Text="{x:Bind ViewModel.StartupText, Mode=OneWay}" TextWrapping="Wrap" />
+            <Button Content="{x:Bind ViewModel.S.DisableAtStartup}" Command="{x:Bind ViewModel.DisableStartupCommand}" />
+          </StackPanel>
           <Grid ColumnSpacing="24">
             <Grid.ColumnDefinitions>
               <ColumnDefinition Width="*" />

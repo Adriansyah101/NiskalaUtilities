@@ -84,6 +84,10 @@ Source: "{#PublisherCertificate}"; DestDir: "{tmp}"; DestName: "{#CertificateFil
 Name: "{autoprograms}\Niskala Utilities"; Filename: "{app}\Niskala.exe"
 Name: "{autodesktop}\Niskala Utilities"; Filename: "{app}\Niskala.exe"; Tasks: desktopicon
 
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\exefile\shell\NiskalaTrack"; Flags: uninsdeletekey dontcreatekey
+Root: HKCU; Subkey: "Software\Classes\Msi.Package\shell\NiskalaTrack"; Flags: uninsdeletekey dontcreatekey
+
 [Run]
 #ifdef PublisherCertificate
 Filename: "{sys}\certutil.exe"; Parameters: "-f -addstore Root ""{tmp}\{#CertificateFile}"""; Flags: runhidden; Check: NeedsTrust('Root'); AfterInstall: RememberTrust('Root'); StatusMsg: "Trusting the publisher certificate..."

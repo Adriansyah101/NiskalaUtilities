@@ -246,8 +246,10 @@ public sealed class DriveLayoutTests
     {
         string program = Repo.Read("src", "Niskala.UI", "Program.cs");
         int quiet = program.IndexOf("ScheduledMaintenance.IsScheduledRun(args)", StringComparison.Ordinal);
-        int window = program.IndexOf("XamlGeneratedProgram.XamlGeneratedMain();", StringComparison.Ordinal);
-        Assert.True(quiet > 0 && window > quiet);
+        int runtime = program.IndexOf("WinRT.ComWrappersSupport.InitializeComWrappers();", StringComparison.Ordinal);
+        int forward = program.IndexOf("LaunchRouting.ForwardOrRegister(args)", StringComparison.Ordinal);
+        int window = program.IndexOf("App.XamlGeneratedCreateApplicationInstance();", StringComparison.Ordinal);
+        Assert.True(quiet > 0 && runtime > quiet && forward > runtime && window > forward);
         Assert.Contains("ScheduledOptimization.RunAsync(NiskalaHost.CreateDriveOptimizer(), policy, SystemPowerSource.Instance, null, CancellationToken.None)", program, StringComparison.Ordinal);
         Assert.Contains("new Mutex(initiallyOwned: true, ScheduledOptimization.MutexName, out bool owned)", program, StringComparison.Ordinal);
         Assert.Contains("<DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>", Repo.Read("src", "Niskala.UI", "Niskala.UI.csproj"), StringComparison.Ordinal);

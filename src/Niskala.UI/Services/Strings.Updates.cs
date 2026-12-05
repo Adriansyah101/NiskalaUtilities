@@ -4,7 +4,6 @@ namespace Niskala.UI.Services;
 
 public sealed partial class Strings
 {
-    public string NavUpdates => T("Updates", "Pembaruan");
     public string UpdateSubtitle => T(
         "Niskala reads its GitHub releases and installs a new version only after its SHA-256 checksum matches SHA256SUMS.txt.",
         "Niskala membaca rilis GitHub-nya dan memasang versi baru hanya setelah checksum SHA-256-nya cocok dengan SHA256SUMS.txt.");
@@ -20,8 +19,8 @@ public sealed partial class Strings
     public string UpdatePromptTitle(string latest) => T($"Niskala Utilities {latest} is available", $"Niskala Utilities {latest} tersedia");
     public string UpdatePromptWhatsNew(string latest) => T($"What's new in v{latest}", $"Yang baru di v{latest}");
     public string UpdatePromptMore(int count) => T(
-        count == 1 ? "and 1 more change on the Updates page" : $"and {count} more changes on the Updates page",
-        $"dan {count} perubahan lain di halaman Pembaruan");
+        count == 1 ? "and 1 more change on the Settings page" : $"and {count} more changes on the Settings page",
+        $"dan {count} perubahan lain di halaman Pengaturan");
     public string UpdateCheck => T("Check for updates", "Periksa Pembaruan");
     public string UpdateAutoCheck => T("Check when Niskala opens", "Periksa saat Niskala dibuka");
     public string UpdateNotesTitle => T("Release notes", "Catatan rilis");

@@ -32,6 +32,7 @@ public enum LeftoverSignal
     PersonalData,
     MissingProgram,
     PackageFamily,
+    DriverComponent,
 }
 
 public enum ExclusionReason

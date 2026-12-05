@@ -1,5 +1,6 @@
 using System.Globalization;
 using Niskala.Cleaner.Rules;
+using Niskala.Repair.Drivers;
 using Niskala.UI.Services;
 using Windows.UI;
 
@@ -7,6 +8,8 @@ namespace Niskala.UI.ViewModels;
 
 public sealed class BrandBadge
 {
+    public const string AllGpusGlyph = "";
+
     private const int HexDigits = 6;
 
     private static readonly Dictionary<string, (string Monogram, string Accent)> Browsers = new(StringComparer.OrdinalIgnoreCase)
@@ -48,6 +51,15 @@ public sealed class BrandBadge
             ? new BrandBadge(known.Monogram, string.Empty, known.Accent)
             : new BrandBadge(MonogramOf(browser.Name), string.Empty, Fallback[StableIndex(browser.Id, Fallback.Length)]);
     }
+
+    public static BrandBadge ForVendor(VendorChoice choice) => choice switch
+    {
+        VendorChoice.Nvidia => new BrandBadge("Nv", string.Empty, "#76B900"),
+        VendorChoice.Amd => new BrandBadge("Am", string.Empty, "#E4002B"),
+        VendorChoice.Intel => new BrandBadge("In", string.Empty, "#0068B5"),
+        VendorChoice.Qualcomm => new BrandBadge("Qc", string.Empty, "#3253DC"),
+        _ => new BrandBadge(string.Empty, AllGpusGlyph, "#475569"),
+    };
 
     public static BrandBadge ForSection(RuleSection section) => new(string.Empty, Strings.SectionGlyph(section), SectionAccent(section));
 

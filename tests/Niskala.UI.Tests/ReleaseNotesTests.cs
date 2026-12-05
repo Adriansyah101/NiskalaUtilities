@@ -6,13 +6,13 @@ namespace Niskala.UI.Tests;
 
 public sealed class ReleaseNotesTests
 {
-    private const string GitHubBody = "# v0.3.7\r\n\r\n### Added\r\n\r\n- **Fresh thing.** It works.\r\n\r\n### Fixed\r\n\r\n- A crash.\r\n";
+    private const string GitHubBody = "# v0.4.1\r\n\r\n### Added\r\n\r\n- **Fresh thing.** It works.\r\n\r\n### Fixed\r\n\r\n- A crash.\r\n";
 
     private static readonly IReadOnlyList<ReleaseEntry> Bundled = ReleaseNotesParser.Parse(PatchNotes.Bundled());
 
     private static UpdateCheck Check(UpdateStatus status, string latest, string? notes = GitHubBody) => new(
         status,
-        ReleaseVersion.Parse("0.3.6"),
+        ReleaseVersion.Parse("0.4.0"),
         ReleaseVersion.Parse(latest),
         $"v{latest}",
         notes,
@@ -33,48 +33,49 @@ public sealed class ReleaseNotesTests
     [InlineData("0.3.4")]
     [InlineData("0.3.5")]
     [InlineData("0.3.6")]
+    [InlineData("0.4.0")]
     public void The_desktop_app_carries_its_patch_notes(string version) =>
         Assert.True(UpdatesViewModel.Covers(Bundled, ReleaseVersion.Parse(version)));
 
     [Fact]
     public void A_future_version_is_not_in_the_bundled_notes() =>
-        Assert.False(UpdatesViewModel.Covers(Bundled, ReleaseVersion.Parse("0.3.7")));
+        Assert.False(UpdatesViewModel.Covers(Bundled, ReleaseVersion.Parse("0.4.1")));
 
     [Fact]
     public void A_newer_github_release_gets_its_own_card_above_the_installed_history()
     {
-        ReleaseLayout layout = ReleaseLayout.Arrange(Bundled, Check(UpdateStatus.Available, "0.3.7"));
+        ReleaseLayout layout = ReleaseLayout.Arrange(Bundled, Check(UpdateStatus.Available, "0.4.1"));
 
         Assert.True(layout.ShowsLatest);
-        Assert.Equal("0.3.7", layout.Latest!.Version);
+        Assert.Equal("0.4.1", layout.Latest!.Version);
         Assert.Equal(new DateOnly(2026, 12, 20), layout.Latest.Date);
         Assert.Equal([ReleaseCategory.Added, ReleaseCategory.Fixed], layout.Latest.Sections.Select(s => s.Category));
         Assert.Equal(["Fresh thing. It works.", "A crash."], layout.Latest.Items.Select(i => i.Text));
         Assert.Same(Bundled, layout.History);
-        Assert.DoesNotContain(layout.History, e => e.Version == "0.3.7");
+        Assert.DoesNotContain(layout.History, e => e.Version == "0.4.1");
     }
 
     [Theory]
-    [InlineData(UpdateStatus.UpToDate, "0.3.6")]
-    [InlineData(UpdateStatus.Available, "0.3.6")]
-    [InlineData(UpdateStatus.NoRelease, "0.3.7")]
+    [InlineData(UpdateStatus.UpToDate, "0.4.0")]
+    [InlineData(UpdateStatus.Available, "0.4.0")]
+    [InlineData(UpdateStatus.NoRelease, "0.4.1")]
     public void Without_a_newer_release_there_is_one_history_list_and_no_duplicate(UpdateStatus status, string latest)
     {
         ReleaseLayout layout = ReleaseLayout.Arrange(Bundled, Check(status, latest));
 
         Assert.False(layout.ShowsLatest);
         Assert.Null(layout.Latest);
-        Assert.Single(layout.History, e => e.Version == "0.3.6");
+        Assert.Single(layout.History, e => e.Version == "0.4.0");
         Assert.False(ReleaseLayout.Arrange(Bundled, null).ShowsLatest);
     }
 
     [Fact]
     public void A_latest_release_with_no_notes_still_shows_its_card_with_a_placeholder()
     {
-        ReleaseLayout layout = ReleaseLayout.Arrange(Bundled, Check(UpdateStatus.Available, "0.3.7", notes: null));
+        ReleaseLayout layout = ReleaseLayout.Arrange(Bundled, Check(UpdateStatus.Available, "0.4.1", notes: null));
         var card = new ReleaseCard(layout.Latest!, Strings.For(false), latest: true);
 
-        Assert.Equal("v0.3.7", card.VersionText);
+        Assert.Equal("v0.4.1", card.VersionText);
         Assert.Empty(card.Sections);
         Assert.NotEmpty(card.EmptyText);
     }
@@ -88,7 +89,7 @@ public sealed class ReleaseNotesTests
         ReleaseEntry entry = Bundled.First(e => e.Version == "0.3.6");
 
         var card = new ReleaseCard(entry, s);
-        var latest = new ReleaseCard(ReleaseLayout.Arrange(Bundled, Check(UpdateStatus.Available, "0.3.7")).Latest!, s, latest: true);
+        var latest = new ReleaseCard(ReleaseLayout.Arrange(Bundled, Check(UpdateStatus.Available, "0.4.1")).Latest!, s, latest: true);
 
         Assert.Equal("v0.3.6", card.VersionText);
         Assert.Equal(new DateOnly(2026, 12, 4).ToString("d MMM yyyy", Strings.Current.Culture), card.DateText);
@@ -129,9 +130,9 @@ public sealed class ReleaseNotesTests
     [Fact]
     public void The_prompt_highlights_carry_no_raw_markdown()
     {
-        string notes = "# Niskala Utilities v0.3.7\r\n\r\n### Added\r\n\r\n- **Bold** item with `code` and [a link](https://example.invalid).\r\n- # Hash heading\r\n";
+        string notes = "# Niskala Utilities v0.4.1\r\n\r\n### Added\r\n\r\n- **Bold** item with `code` and [a link](https://example.invalid).\r\n- # Hash heading\r\n";
 
-        (TextList highlights, int _) = UpdateOffer.Summarize(notes, ReleaseVersion.Parse("0.3.7"));
+        (TextList highlights, int _) = UpdateOffer.Summarize(notes, ReleaseVersion.Parse("0.4.1"));
 
         Assert.NotEmpty(highlights);
         Assert.All(highlights, h =>
@@ -140,21 +141,21 @@ public sealed class ReleaseNotesTests
             Assert.DoesNotContain("`", h, StringComparison.Ordinal);
             Assert.DoesNotContain("](", h, StringComparison.Ordinal);
             Assert.False(h.StartsWith('#'), h);
-            Assert.DoesNotContain("0.3.7", h, StringComparison.Ordinal);
+            Assert.DoesNotContain("0.4.1", h, StringComparison.Ordinal);
         });
     }
 
     [Fact]
-    public void The_updates_page_puts_the_latest_card_above_a_divided_history()
+    public void The_updates_card_puts_the_latest_release_above_a_divided_history()
     {
-        string xaml = Repo.Read("src", "Niskala.UI", "Views", "UpdatesPage.xaml");
+        string xaml = Repo.Read("src", "Niskala.UI", "Views", "SettingsPage.xaml");
 
         int latest = xaml.IndexOf("x:Name=\"LatestRelease\"", StringComparison.Ordinal);
         int header = xaml.IndexOf("x:Name=\"HistoryHeader\"", StringComparison.Ordinal);
         int history = xaml.IndexOf("x:Name=\"HistoryList\"", StringComparison.Ordinal);
         Assert.True(latest > 0 && latest < header && header < history);
-        Assert.Contains("ViewModel.LatestCard", xaml, StringComparison.Ordinal);
-        Assert.Contains("ItemsSource=\"{x:Bind ViewModel.History}\"", xaml, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.Updates.LatestCard", xaml, StringComparison.Ordinal);
+        Assert.Contains("ItemsSource=\"{x:Bind ViewModel.Updates.History}\"", xaml, StringComparison.Ordinal);
         Assert.Contains("ViewModel.S.UpdateHistoryTitle", xaml, StringComparison.Ordinal);
         Assert.Contains("ViewModel.S.UpdateNewBadge", xaml, StringComparison.Ordinal);
         Assert.DoesNotContain("NoteRow", xaml, StringComparison.Ordinal);

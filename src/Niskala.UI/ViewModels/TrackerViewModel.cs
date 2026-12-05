@@ -1,9 +1,15 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Dispatching;
+using Microsoft.UI.Xaml;
+using Microsoft.Win32;
 using Niskala.Guardian.Cleanup;
 using Niskala.Guardian.Journal;
 using Niskala.Host;
+using Niskala.Interop.Processes;
+using Niskala.Interop.Shell;
 using Niskala.Tracker;
+using Niskala.Tracker.Launching;
 using Niskala.Tracker.Logs;
 using Niskala.Tracker.Rollback;
 using Niskala.Tracker.Tracing;
@@ -30,12 +36,19 @@ public sealed class LogItem(InstallLog log)
 
 public sealed partial class TrackerViewModel : ObservableObject
 {
+    private static readonly TimeSpan WatchInterval = TimeSpan.FromSeconds(2);
+    private static readonly TimeSpan CloseWait = TimeSpan.FromSeconds(5);
+
     private readonly UiServices _services;
     private readonly InstallLogStore _store;
     private CancellationTokenSource? _finish;
     private CancellationTokenSource? _abandon;
     private LogRollback? _rollback;
     private RollbackPlan? _plan;
+    private readonly HashSet<string> _dismissed = new(StringComparer.OrdinalIgnoreCase);
+    private DispatcherQueueTimer? _watchTimer;
+    private InstallerWatch? _watch;
+    private bool _polling;
 
     internal TrackerViewModel(UiServices services)
     {
@@ -71,7 +84,20 @@ public sealed partial class TrackerViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasSelection), nameof(Changes), nameof(Notes), nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(CountAll), nameof(CountCreated), nameof(CountModified), nameof(CountDeleted), nameof(CountRegistry))]
     public partial LogItem? Selected { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Changes), nameof(IsFilterAll), nameof(IsFilterCreated), nameof(IsFilterModified), nameof(IsFilterDeleted), nameof(IsFilterRegistry))]
+    public partial ChangeFilter Filter { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(Changes))]
+    public partial string ChangeQuery { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasDetected), nameof(DetectedText))]
+    public partial InstallerCandidate? Detected { get; set; }
 
     [ObservableProperty]
     public partial bool ShowReview { get; set; }
@@ -100,13 +126,44 @@ public sealed partial class TrackerViewModel : ObservableObject
 
     public TextList Notes => [.. Selected?.Log.Notes ?? []];
 
-    public ChangeList Changes => Selected?.Log is not { } log ? [] :
-    [
-        .. log.Files.Select(f => new ChangeRow(f.IsDirectory ? "" : "", f.Path, S.Change(f.Change))),
-        .. log.Keys.Select(k => new ChangeRow("", k.Path, S.Change(k.Change))),
-        .. log.Values.Select(v => new ChangeRow("", $"{v.Key} → {(v.Name.Length == 0 ? S.DefaultValue : v.Name)}", S.Change(v.Change) + (v.RevertOnly ? $" · {S.RevertOnly}" : string.Empty))),
-        .. log.FirewallRules.Select(r => new ChangeRow("", r.Name, S.Change(ChangeKind.Created))),
-    ];
+    public ChangeList Changes => Selected?.Log is not { } log ? [] : [.. ChangeLogFilter.Apply(log, Filter, ChangeQuery).Select(Row)];
+
+    public bool IsFilterAll => Filter == ChangeFilter.All;
+
+    public bool IsFilterCreated => Filter == ChangeFilter.Created;
+
+    public bool IsFilterModified => Filter == ChangeFilter.Modified;
+
+    public bool IsFilterDeleted => Filter == ChangeFilter.Deleted;
+
+    public bool IsFilterRegistry => Filter == ChangeFilter.Registry;
+
+    public int CountAll => CountOf(ChangeFilter.All);
+
+    public int CountCreated => CountOf(ChangeFilter.Created);
+
+    public int CountModified => CountOf(ChangeFilter.Modified);
+
+    public int CountDeleted => CountOf(ChangeFilter.Deleted);
+
+    public int CountRegistry => CountOf(ChangeFilter.Registry);
+
+    public bool HasDetected => Detected is not null;
+
+    public string DetectedText => Detected is { } detected ? S.InstallerDetectedBody(detected.Name, detected.ImagePath) : string.Empty;
+
+    public void SetFilter(ChangeFilter filter) => Filter = filter;
+
+    private int CountOf(ChangeFilter filter) => Selected?.Log is { } log ? ChangeLogFilter.Count(ChangeLogFilter.Entries(log), filter) : 0;
+
+    private ChangeRow Row(ChangeEntry entry) => entry.Subject switch
+    {
+        ChangeSubject.Folder => new ChangeRow("", entry.Path, S.Change(entry.Change)),
+        ChangeSubject.File => new ChangeRow("", entry.Path, S.Change(entry.Change)),
+        ChangeSubject.RegistryKey => new ChangeRow("", entry.Path, S.Change(entry.Change)),
+        ChangeSubject.RegistryValue => new ChangeRow("", $"{entry.Path} → {(string.IsNullOrEmpty(entry.ValueName) ? S.DefaultValue : entry.ValueName)}", S.Change(entry.Change) + (entry.RevertOnly ? $" · {S.RevertOnly}" : string.Empty)),
+        _ => new ChangeRow("", entry.Path, S.Change(ChangeKind.Created)),
+    };
 
     public void Refresh()
     {
@@ -131,6 +188,184 @@ public sealed partial class TrackerViewModel : ObservableObject
             {
                 Name = Path.GetFileNameWithoutExtension(file);
             }
+        }
+    }
+
+    public void TrackFromShell(string installer)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(installer);
+        _services.Navigate(Section.Tracker);
+        if (IsRecording)
+        {
+            return;
+        }
+
+        InstallerPath = installer;
+        Arguments = string.Empty;
+        Name = Path.GetFileNameWithoutExtension(installer);
+        if (RecordCommand.CanExecute(null))
+        {
+            RecordCommand.Execute(null);
+        }
+    }
+
+    public bool ExplorerMenu
+    {
+        get
+        {
+            try
+            {
+                return ExplorerTrackVerb.IsRegistered(Registry.CurrentUser, TrackVerbExecutable);
+            }
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+            {
+                return false;
+            }
+        }
+
+        set
+        {
+            try
+            {
+                if (value)
+                {
+                    ExplorerTrackVerb.Register(Registry.CurrentUser, TrackVerbExecutable, S.TrackVerbLabel);
+                }
+                else
+                {
+                    ExplorerTrackVerb.Unregister(Registry.CurrentUser);
+                }
+            }
+            catch (Exception ex) when (ex is System.Security.SecurityException or UnauthorizedAccessException or IOException)
+            {
+                Error = ex.Message;
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    public bool WatchInstallers
+    {
+        get => Application.Current is not App app || !app.Settings.SkipInstallerWatch;
+        set
+        {
+            if (Application.Current is App app && app.Settings.SkipInstallerWatch == value)
+            {
+                app.Update(app.Settings with { SkipInstallerWatch = !value });
+            }
+
+            if (value)
+            {
+                StartInstallerWatch();
+            }
+            else
+            {
+                StopInstallerWatch();
+                Detected = null;
+            }
+
+            OnPropertyChanged();
+        }
+    }
+
+    private static string TrackVerbExecutable => LaunchRouting.LauncherExecutable;
+
+    public void StartInstallerWatch()
+    {
+        if (_watchTimer is not null)
+        {
+            return;
+        }
+
+        _watch = new InstallerWatch(WatchRoots.ForCurrentUser(KnownFolders.Find), Environment.ProcessId);
+        _watchTimer = _services.Dispatcher.CreateTimer();
+        _watchTimer.Interval = WatchInterval;
+        _watchTimer.Tick += async (_, _) => await PollInstallersAsync();
+        _watchTimer.Start();
+    }
+
+    public void StopInstallerWatch()
+    {
+        _watchTimer?.Stop();
+        _watchTimer = null;
+        _watch = null;
+    }
+
+    private async Task PollInstallersAsync()
+    {
+        if (_polling || _watch is not { } watch)
+        {
+            return;
+        }
+
+        _polling = true;
+        try
+        {
+            IReadOnlyList<InstallerCandidate> found = await Task.Run(() => ProcessNative.TrySnapshot(out List<ProcessEntry> processes) == ProcessNative.ErrorSuccess
+                ? watch.Next(processes, ProcessNative.TryGetImagePath, DateTimeOffset.Now)
+                : []);
+            if (!IsRecording && Detected is null && found.LastOrDefault(c => !_dismissed.Contains(c.ImagePath)) is { } candidate)
+            {
+                Detected = candidate;
+            }
+        }
+        finally
+        {
+            _polling = false;
+        }
+    }
+
+    [RelayCommand]
+    private void DismissDetected()
+    {
+        if (Detected is { } detected)
+        {
+            _dismissed.Add(detected.ImagePath);
+        }
+
+        Detected = null;
+    }
+
+    [RelayCommand]
+    private async Task RecordDetectedAsync()
+    {
+        if (Detected is not { } detected)
+        {
+            return;
+        }
+
+        Detected = null;
+        if (IsRecording)
+        {
+            _services.Navigate(Section.Tracker);
+            return;
+        }
+
+        await Task.Run(() => CloseInstaller(detected));
+        TrackFromShell(detected.ImagePath);
+    }
+
+    private static void CloseInstaller(InstallerCandidate candidate)
+    {
+        if (!string.Equals(ProcessNative.TryGetImagePath(candidate.ProcessId), candidate.ImagePath, StringComparison.OrdinalIgnoreCase))
+        {
+            return;
+        }
+
+        try
+        {
+            using var process = System.Diagnostics.Process.GetProcessById(candidate.ProcessId);
+            if (process.CloseMainWindow() && process.WaitForExit(CloseWait))
+            {
+                return;
+            }
+
+            process.Kill(entireProcessTree: true);
+            process.WaitForExit(CloseWait);
+        }
+        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException or System.ComponentModel.Win32Exception or NotSupportedException)
+        {
         }
     }
 

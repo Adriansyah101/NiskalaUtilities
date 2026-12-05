@@ -70,6 +70,8 @@ public static class DefaultRegistryRules
         yield return Self(M, MachineCv + @"\Explorer\Browser Helper Objects", "browser helper objects");
         yield return Self(M, @"SOFTWARE\Microsoft\Tracing", "RAS tracing registrations");
         yield return Self(M, @"SOFTWARE\Microsoft\Windows\Windows Error Reporting\LocalDumps", "per-application dump settings");
+        yield return Self(M, @"SOFTWARE\Policies\Microsoft\Windows\WindowsUpdate", "driver update policy");
+        yield return Self(M, MachineCv + @"\DriverSearching", "driver search order");
 
         foreach (RegistryRule rule in Classes(M, @"SOFTWARE\Classes"))
         {
@@ -84,6 +86,7 @@ public static class DefaultRegistryRules
         yield return Tree(U, @"Software\WOW6432Node\Microsoft", "Windows and Microsoft settings");
         yield return Tree(U, @"Software\WOW6432Node\Policies", "group policy");
         yield return Self(U, "Environment", "user environment variables");
+        yield return Self(U, @"Control Panel\Desktop\PerMonitorSettings", "display scaling per monitor");
         yield return Self(U, @"AppEvents\Schemes\Apps", "application sound events");
         yield return Tree(U, @"AppEvents\Schemes\Apps\.Default", "Windows sound events");
         yield return Tree(U, @"AppEvents\Schemes\Apps\Explorer", "Windows sound events");

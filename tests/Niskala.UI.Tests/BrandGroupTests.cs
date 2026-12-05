@@ -221,15 +221,19 @@ public sealed class BrandGroupTests
     [Theory]
     [InlineData("QuickScanPage.xaml", "QuickGroupTemplate", "QuickRuleTemplate")]
     [InlineData("SelectiveCleanPage.xaml", "SelectiveGroupTemplate", "SelectiveRuleTemplate")]
-    public void Both_pages_group_rules_in_expanders_with_a_brand_header(string page, string groupTemplate, string ruleTemplate)
+    public void Both_pages_group_rules_in_animated_folds_with_a_brand_header(string page, string groupTemplate, string ruleTemplate)
     {
         string xaml = Repo.Read("src", "Niskala.UI", "Views", page);
         int start = xaml.IndexOf($"x:Key=\"{groupTemplate}\"", StringComparison.Ordinal);
         Assert.True(start > 0, groupTemplate);
         string template = xaml[start..xaml.IndexOf("</DataTemplate>", start, StringComparison.Ordinal)];
 
-        Assert.Contains("<Expander x:Name=\"BrandGroup\" IsExpanded=\"{x:Bind IsExpanded, Mode=TwoWay}\"", template, StringComparison.Ordinal);
-        string header = template[template.IndexOf("<Expander.Header>", StringComparison.Ordinal)..template.IndexOf("</Expander.Header>", StringComparison.Ordinal)];
+        Assert.DoesNotContain("<Expander", template, StringComparison.Ordinal);
+        Assert.Contains("<Border x:Name=\"BrandGroup\" Style=\"{StaticResource FoldGroupStyle}\"", template, StringComparison.Ordinal);
+        string header = template[template.IndexOf("x:Name=\"GroupHeader\"", StringComparison.Ordinal)..template.IndexOf("x:Name=\"GroupBody\"", StringComparison.Ordinal)];
+        Assert.Contains("x:Name=\"GroupToggle\" Grid.Column=\"1\" Style=\"{StaticResource FoldHeaderStyle}\" Command=\"{x:Bind ToggleExpandedCommand}\"", header, StringComparison.Ordinal);
+        Assert.Contains("<views:FoldChevron Grid.Column=\"3\" IsExpanded=\"{x:Bind IsExpanded, Mode=OneWay}\" />", header, StringComparison.Ordinal);
+        Assert.Contains("<views:Accordion x:Name=\"GroupBody\" IsExpanded=\"{x:Bind IsExpanded, Mode=OneWay}\">", template, StringComparison.Ordinal);
         Assert.Contains("x:Name=\"GroupCheck\" IsChecked=\"{x:Bind IsChecked, Mode=TwoWay}\"", header, StringComparison.Ordinal);
         Assert.Contains("<Image Source=\"{x:Bind Icon, Mode=OneWay}\"", header, StringComparison.Ordinal);
         Assert.Contains("services:Format.Visible(HasIcon)", header, StringComparison.Ordinal);

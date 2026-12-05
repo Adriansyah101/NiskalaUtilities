@@ -60,27 +60,42 @@
         <TextBlock Text="{x:Bind ViewModel.S.DrivesTitle}" Style="{StaticResource PageTitleStyle}" />
         <TextBlock Text="{x:Bind ViewModel.S.DrivesSubtitle}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
       </StackPanel>
-      <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Top" Width="360">
-        <ComboBox x:Name="ScheduleBox" Header="{x:Bind ViewModel.S.ScheduleLabel}" ItemsSource="{x:Bind ViewModel.Schedules, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.ScheduleIndex, Mode=TwoWay}"
-                  MinWidth="200" HorizontalAlignment="Stretch" IsEnabled="{x:Bind ViewModel.CanChangeSchedule, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.S.ScheduleLabel}" />
-        <Grid ColumnSpacing="10">
-          <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="Auto" />
-          </Grid.ColumnDefinitions>
-          <CheckBox x:Name="AcPowerBox" MinWidth="0" Content="{x:Bind ViewModel.S.ScheduleAcOnly}" IsChecked="{x:Bind ViewModel.ScheduleAcOnly, Mode=TwoWay}"
-                    IsEnabled="{x:Bind ViewModel.CanChangeSchedule, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.S.ScheduleAcOnly}" />
-          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
-            <TextBlock Text="{x:Bind ViewModel.S.ScheduleThresholdLabel}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
-            <NumberBox x:Name="ThresholdBox" Value="{x:Bind ViewModel.ScheduleThreshold, Mode=TwoWay}" Minimum="0" Maximum="50" SmallChange="1" LargeChange="5"
-                       SpinButtonPlacementMode="Compact" Width="96" IsEnabled="{x:Bind ViewModel.CanChangeSchedule, Mode=OneWay}"
-                       AutomationProperties.Name="{x:Bind ViewModel.S.ScheduleThresholdName}" ToolTipService.ToolTip="{x:Bind ViewModel.S.ScheduleThresholdName}" />
-            <TextBlock Text="%" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
+      <Button x:Name="ScheduleButton" VerticalAlignment="Top" AutomationProperties.Name="{x:Bind ViewModel.S.ScheduleButton}" Grid.Column="1">
+        <Grid>
+          <StackPanel Orientation="Horizontal" Spacing="8">
+            <FontIcon Glyph="&#xE787;" FontSize="14" />
+            <TextBlock Text="{x:Bind ViewModel.S.ScheduleButton}" />
           </StackPanel>
+          <Ellipse x:Name="ScheduleButtonBadge" Width="8" Height="8" Margin="0,-6,-10,0" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{ThemeResource NiskalaAccentBrush}"
+                   Visibility="{x:Bind services:Format.Visible(ViewModel.IsScheduleOn), Mode=OneWay}" ToolTipService.ToolTip="{x:Bind ViewModel.S.ScheduleActive}" />
         </Grid>
-        <TextBlock Text="{x:Bind ViewModel.ScheduleNote, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap"
-                   Visibility="{x:Bind services:Format.VisibleText(ViewModel.ScheduleNote), Mode=OneWay}" />
-      </StackPanel>
+        <Button.Flyout>
+          <Flyout Placement="BottomEdgeAlignedRight">
+            <StackPanel x:Name="SchedulePanel" Spacing="12" MinWidth="300" MaxWidth="420">
+              <TextBlock Text="{x:Bind ViewModel.S.ScheduleLabel}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+              <ComboBox x:Name="ScheduleBox" ItemsSource="{x:Bind ViewModel.Schedules, Mode=OneWay}" SelectedIndex="{x:Bind ViewModel.ScheduleIndex, Mode=TwoWay}"
+                        HorizontalAlignment="Stretch" IsEnabled="{x:Bind ViewModel.CanChangeSchedule, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.S.ScheduleLabel}" />
+              <Grid ColumnSpacing="10">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <CheckBox x:Name="AcPowerBox" MinWidth="0" Content="{x:Bind ViewModel.S.ScheduleAcOnly}" IsChecked="{x:Bind ViewModel.ScheduleAcOnly, Mode=TwoWay}"
+                          IsEnabled="{x:Bind ViewModel.CanChangeSchedule, Mode=OneWay}" AutomationProperties.Name="{x:Bind ViewModel.S.ScheduleAcOnly}" />
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                  <TextBlock Text="{x:Bind ViewModel.S.ScheduleThresholdLabel}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
+                  <NumberBox x:Name="ThresholdBox" Value="{x:Bind ViewModel.ScheduleThreshold, Mode=TwoWay}" Minimum="0" Maximum="50" SmallChange="1" LargeChange="5"
+                             SpinButtonPlacementMode="Compact" Width="96" IsEnabled="{x:Bind ViewModel.CanChangeSchedule, Mode=OneWay}"
+                             AutomationProperties.Name="{x:Bind ViewModel.S.ScheduleThresholdName}" ToolTipService.ToolTip="{x:Bind ViewModel.S.ScheduleThresholdName}" />
+                  <TextBlock Text="%" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
+                </StackPanel>
+              </Grid>
+              <TextBlock Text="{x:Bind ViewModel.ScheduleNote, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap"
+                         Visibility="{x:Bind services:Format.VisibleText(ViewModel.ScheduleNote), Mode=OneWay}" />
+            </StackPanel>
+          </Flyout>
+        </Button.Flyout>
+      </Button>
       <Button Grid.Column="2" VerticalAlignment="Top" Command="{x:Bind ViewModel.RefreshCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.S.Refresh}"
               AutomationProperties.Name="{x:Bind ViewModel.S.Refresh}">
         <FontIcon Glyph="&#xE72C;" FontSize="14" />
@@ -366,7 +381,7 @@
             </SelectorBarItem>
           </SelectorBar>
 
-          <Grid Grid.Row="1" RowSpacing="8" Visibility="{x:Bind services:Format.Visible(ViewModel.ShowMap), Mode=OneWay}">
+          <Grid x:Name="MapPanel" Grid.Row="1" RowSpacing="8" Visibility="{x:Bind services:Format.Visible(ViewModel.ShowMap), Mode=OneWay}">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="Auto" />
@@ -499,7 +514,7 @@
             </Grid>
           </Grid>
 
-          <Grid Grid.Row="1" RowSpacing="6" Visibility="{x:Bind services:Format.Visible(ViewModel.ShowFragments), Mode=OneWay}">
+          <Grid x:Name="FragmentsPanel" Grid.Row="1" RowSpacing="6" Visibility="{x:Bind services:Format.Visible(ViewModel.ShowFragments), Mode=OneWay}">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto" />
               <RowDefinition Height="*" />
@@ -551,7 +566,7 @@
             </Grid>
           </Grid>
 
-          <ScrollViewer Grid.Row="1" Visibility="{x:Bind services:Format.Visible(ViewModel.ShowSummary), Mode=OneWay}">
+          <ScrollViewer x:Name="SummaryPanel" Grid.Row="1" Visibility="{x:Bind services:Format.Visible(ViewModel.ShowSummary), Mode=OneWay}">
             <StackPanel Spacing="6" Padding="0,0,12,0">
               <TextBlock Text="{x:Bind ViewModel.S.HealthTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" />
               <ItemsControl ItemsSource="{x:Bind ViewModel.Health}" ItemTemplate="{StaticResource SummaryRowTemplate}" IsTabStop="False" />
@@ -681,34 +696,46 @@
                 </StackPanel>
               </Border>
 
-              <Expander x:Name="AlternativesExpander" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" IsExpanded="False" Padding="12,4,12,8"
-                        Header="{x:Bind ViewModel.S.GuideAlternatives}" AutomationProperties.Name="{x:Bind ViewModel.S.GuideAlternatives}"
-                        Visibility="{x:Bind services:Format.VisibleCount(ViewModel.Strategies.Count), Mode=OneWay}">
-                <ItemsControl ItemsSource="{x:Bind ViewModel.Strategies}" IsTabStop="False">
-                  <ItemsControl.ItemTemplate>
-                    <DataTemplate x:DataType="vm:StrategyRow">
-                      <Grid ColumnSpacing="10" Padding="0,8,0,6" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="0,0,0,1">
-                        <Grid.ColumnDefinitions>
-                          <ColumnDefinition Width="*" />
-                          <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <StackPanel Spacing="3">
-                          <StackPanel Orientation="Horizontal" Spacing="8">
-                            <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
-                            <Border Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaAccentSoftBrush}" BorderThickness="0" VerticalAlignment="Center">
-                              <TextBlock Text="{x:Bind FitText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NiskalaAccentBrush}" />
-                            </Border>
-                          </StackPanel>
-                          <TextBlock Text="{x:Bind Hint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
-                          <TextBlock Text="{x:Bind ModeText}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" Visibility="{x:Bind services:Format.Visible(CanApply)}" />
-                        </StackPanel>
-                        <Button Grid.Column="1" VerticalAlignment="Center" Content="{x:Bind ApplyText}" Command="{x:Bind Apply}"
-                                AutomationProperties.Name="{x:Bind Title}" Visibility="{x:Bind services:Format.Visible(CanApply)}" />
-                      </Grid>
-                    </DataTemplate>
-                  </ItemsControl.ItemTemplate>
-                </ItemsControl>
-              </Expander>
+              <Border x:Name="AlternativesGroup" Style="{StaticResource FoldGroupStyle}" Margin="0" Visibility="{x:Bind services:Format.VisibleCount(ViewModel.Strategies.Count), Mode=OneWay}">
+                <StackPanel>
+                  <Button x:Name="AlternativesToggle" Style="{StaticResource FoldHeaderStyle}" Click="OnAlternativesClick" AutomationProperties.Name="{x:Bind ViewModel.S.GuideAlternatives}">
+                    <Grid ColumnSpacing="8">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Text="{x:Bind ViewModel.S.GuideAlternatives}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                      <views:FoldChevron x:Name="AlternativesChevron" Grid.Column="1" IsExpanded="False" />
+                    </Grid>
+                  </Button>
+                  <views:Accordion x:Name="AlternativesExpander" IsExpanded="False">
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Strategies}" IsTabStop="False" Margin="8,0,8,6">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:StrategyRow">
+                          <Grid ColumnSpacing="10" Padding="0,8,0,6" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="0,0,0,1">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="*" />
+                              <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Spacing="3">
+                              <StackPanel Orientation="Horizontal" Spacing="8">
+                                <TextBlock Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                <Border Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaAccentSoftBrush}" BorderThickness="0" VerticalAlignment="Center">
+                                  <TextBlock Text="{x:Bind FitText}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource NiskalaAccentBrush}" />
+                                </Border>
+                              </StackPanel>
+                              <TextBlock Text="{x:Bind Hint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+                              <TextBlock Text="{x:Bind ModeText}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" Visibility="{x:Bind services:Format.Visible(CanApply)}" />
+                            </StackPanel>
+                            <Button Grid.Column="1" VerticalAlignment="Center" Content="{x:Bind ApplyText}" Command="{x:Bind Apply}"
+                                    AutomationProperties.Name="{x:Bind Title}" Visibility="{x:Bind services:Format.Visible(CanApply)}" />
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </views:Accordion>
+                </StackPanel>
+              </Border>
             </StackPanel>
           </ScrollViewer>
 

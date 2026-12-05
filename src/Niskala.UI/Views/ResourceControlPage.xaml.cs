@@ -16,8 +16,11 @@ public sealed partial class ResourceControlPage : UserControl
 
     public ResourcesViewModel ViewModel { get; }
 
-    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args) =>
+    private void OnTabChanged(SelectorBar sender, SelectorBarSelectionChangedEventArgs args)
+    {
         ViewModel.Tab = sender.SelectedItem is { } item ? sender.Items.IndexOf(item) : 0;
+        Motion.Enter(ResourceList);
+    }
 
     private void OnOpenLocation(object sender, RoutedEventArgs e) => ViewModel.OpenLocationCommand.Execute((sender as FrameworkElement)?.Tag as ResourceRow);
 

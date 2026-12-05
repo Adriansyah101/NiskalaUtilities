@@ -194,7 +194,7 @@ public sealed class ScheduledMaintenanceTests
         FakeDisk hdd = new FakeDisk(1_000, letter: 'D').File("split.dat", (10, 4), (500, 4)).File("other.dat", (100, 8));
         var optimizer = new DriveOptimizer(new Pair(ssd, hdd));
 
-        IReadOnlyList<QueueResult> results = await ScheduledOptimization.RunAsync(optimizer, null, TestContext.Current.CancellationToken);
+        IReadOnlyList<QueueResult> results = await ScheduledOptimization.RunAsync(optimizer, SchedulePolicy.Default, new Power(onBattery: false), null, TestContext.Current.CancellationToken);
 
         Assert.Equal([QueueStepKind.Trim, QueueStepKind.Defragment], results.Select(r => r.Step.Kind));
         Assert.Equal(DefragMode.Quick, results[1].Defrag?.Mode);

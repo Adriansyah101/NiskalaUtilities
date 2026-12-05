@@ -114,9 +114,18 @@ public sealed partial class PaletteViewModel : ObservableObject
         yield return new PaletteEntry("", S.PaletteStartup, S.PaletteStartupHint, () => _services.Navigate(Section.Resources));
         yield return new PaletteEntry("\uEDA2", S.PaletteDrives, S.PaletteDrivesHint, () => _services.Navigate(Section.Drives)) { Keywords = Strings.DriveKeywords };
         yield return new PaletteEntry("", S.PaletteRepair, S.PaletteRepairHint, () => _services.Navigate(Section.Repair));
+        yield return new PaletteEntry("", S.NavDisplayDrivers, S.PaletteDisplayDriversHint, () => _services.Navigate(Section.DisplayDrivers));
+        yield return new PaletteEntry(NavigationViewModel.SettingsGlyph, S.PaletteSettings, S.PaletteSettingsHint, () => _services.Navigate(Section.Settings))
+        {
+            Keywords = Strings.SettingsKeywords,
+        };
+        yield return new PaletteEntry("\uEBA7", S.PaletteBattery, S.PaletteBatteryHint, () => _services.Settings.Reveal(SettingsCard.Battery))
+        {
+            Keywords = Strings.BatteryKeywords,
+        };
         yield return new PaletteEntry("\uE895", S.PaletteUpdates, S.PaletteUpdatesHint, () =>
         {
-            _services.Navigate(Section.Updates);
+            _services.Settings.Reveal(SettingsCard.Updates);
             _services.Updates.CheckCommand.Execute(null);
         });
         yield return new PaletteEntry("", S.PaletteTheme, S.PaletteThemeHint, _services.ToggleTheme);

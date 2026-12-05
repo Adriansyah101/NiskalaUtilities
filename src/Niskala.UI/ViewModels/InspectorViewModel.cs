@@ -78,8 +78,32 @@ public sealed partial class InspectorViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(Name), nameof(Subtitle), nameof(Location), nameof(HasLocation), nameof(Installed), nameof(Command), nameof(Website), nameof(HasWebsite), nameof(Facts), nameof(Notice), nameof(CanUninstall), nameof(CanForce))]
+    [NotifyPropertyChangedFor(nameof(HasStartup), nameof(StartupText), nameof(IsTracked))]
     [NotifyCanExecuteChangedFor(nameof(UninstallCommand), nameof(ForceCommand))]
     public partial AppItem? Item { get; set; }
+
+    public bool HasStartup => Item?.HasStartup ?? false;
+
+    public bool IsTracked => Item?.IsTracked ?? false;
+
+    public string StartupText => Item is { HasStartup: true } item
+        ? S.StartupEntriesOf(item.StartupEntries.Count) + " " + string.Join(", ", item.StartupEntries.Select(e => e.Name))
+        : string.Empty;
+
+    [RelayCommand]
+    private async Task DisableStartupAsync()
+    {
+        if (Item is not { HasStartup: true } item)
+        {
+            return;
+        }
+
+        int total = item.StartupEntries.Count;
+        int disabled = await _services.Apps.DisableStartupAsync(item);
+        Error = disabled == total ? string.Empty : S.StartupDisabledFor(disabled, total);
+        OnPropertyChanged(nameof(HasStartup));
+        OnPropertyChanged(nameof(StartupText));
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanUninstall), nameof(Notice))]
@@ -1078,10 +1102,27 @@ public sealed partial class InspectorViewModel : ObservableObject
             }
 
             _rollbackPlan = plan;
-            items = plan.Items;
             reverts = plan.Reverts.Count;
             Warn([.. plan.Warnings, .. plan.Kept]);
-            scan.Finish(S.FromInstallLog(items.Count, reverts));
+            if (_app is { } app && _fingerprint is { } fingerprint)
+            {
+                LeftoverScanner scanner = _services.Host.CreateLeftoverScanner();
+                LeftoverReport report = await Task.Run(() => scanner.Scan(app, fingerprint, installed));
+                if (run != _run)
+                {
+                    return;
+                }
+
+                MergedLeftovers merged = TrackedUninstall.Merge(plan, report.Items);
+                items = merged.Items;
+                Warn(report.Notes);
+                scan.Finish(S.FromInstallLogAndScan(merged.FromLog, merged.FromScan, reverts));
+            }
+            else
+            {
+                items = plan.Items;
+                scan.Finish(S.FromInstallLog(items.Count, reverts));
+            }
         }
         else
         {
@@ -1197,8 +1238,21 @@ public sealed partial class InspectorViewModel : ObservableObject
         options = options with { Into = _cleaned.Keys.LastOrDefault() };
         if (_rollbackPlan is { } plan && _logRollback is { } rollback)
         {
-            RollbackPlan picked = plan with { Items = chosen, Reverts = stage == LeftoverStage.Registry ? plan.Reverts : [] };
-            return [await Task.Run(() => rollback.ExecuteAsync(picked, options, progress))];
+            (IReadOnlyList<LeftoverItem> logged, IReadOnlyList<LeftoverItem> scanned) = TrackedUninstall.Split(plan, chosen);
+            RollbackPlan picked = plan with { Items = logged, Reverts = stage == LeftoverStage.Registry ? plan.Reverts : [] };
+            var results = new List<CleanResult>();
+            if (picked.Items.Count > 0 || picked.Reverts.Count > 0 || scanned.Count == 0)
+            {
+                results.Add(await Task.Run(() => rollback.ExecuteAsync(picked, options, progress)));
+            }
+
+            if (scanned.Count > 0 && _app is { } owner && _fingerprint is { } traced)
+            {
+                LeftoverCleaner extra = _cleaner;
+                results.Add(await Task.Run(() => extra.CleanAsync(owner, traced, scanned, options, progress)));
+            }
+
+            return results;
         }
 
         LeftoverCleaner cleaner = _cleaner;

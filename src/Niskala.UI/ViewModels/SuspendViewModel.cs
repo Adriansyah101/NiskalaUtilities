@@ -95,6 +95,43 @@ public sealed partial class SuspendViewModel : TaskViewModel
 
     public bool IsLoaded => _all.Count > 0;
 
+    public bool HideProtected
+    {
+        get => AppPrefs.Current.HideProtectedProcesses;
+        set
+        {
+            AppPrefs.Change(s => s with { HideProtectedProcesses = value });
+            OnPropertyChanged();
+            Show();
+        }
+    }
+
+    public bool ResumeOnExit
+    {
+        get => AppPrefs.Current.ResumeOnExit;
+        set
+        {
+            AppPrefs.Change(s => s with { ResumeOnExit = value });
+            OnPropertyChanged();
+        }
+    }
+
+    public static bool Keep(ProcessCandidate candidate, bool idleOnly, bool hideProtected, bool held)
+    {
+        ArgumentNullException.ThrowIfNull(candidate);
+        if (held || candidate.Restraint is not null)
+        {
+            return true;
+        }
+
+        if (hideProtected && !candidate.CanRestrain)
+        {
+            return false;
+        }
+
+        return !idleOnly || (candidate.CanRestrain && candidate.IsIdleBackground);
+    }
+
     partial void OnIdleOnlyChanged(bool value) => Show();
 
     [RelayCommand]
@@ -166,6 +203,11 @@ public sealed partial class SuspendViewModel : TaskViewModel
 
     public override void Dispose()
     {
+        if (AppPrefs.Current.ResumeOnExit)
+        {
+            _restrainer?.UndoAll();
+        }
+
         foreach (CpuCapJob job in _caps.Values)
         {
             job.Dispose();
@@ -190,7 +232,8 @@ public sealed partial class SuspendViewModel : TaskViewModel
     private void Show()
     {
         Rows.Clear();
-        foreach (ProcessCandidate candidate in _all.Where(c => !IdleOnly || (c.CanRestrain && c.IsIdleBackground) || c.Restraint is not null || _caps.ContainsKey(c.Id)))
+        bool hideProtected = AppPrefs.Current.HideProtectedProcesses;
+        foreach (ProcessCandidate candidate in _all.Where(c => Keep(c, IdleOnly, hideProtected, _caps.ContainsKey(c.Id))))
         {
             Rows.Add(new SuspendRow(this, candidate, _caps.ContainsKey(candidate.Id)));
         }

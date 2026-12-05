@@ -129,7 +129,7 @@ public sealed partial class LifecycleTests
     [Fact]
     public void Pages_attach_their_handlers_through_attachments()
     {
-        string[] pages = ["DriveOptimizerPage.xaml.cs", "RepairPage.xaml.cs", "UpdatesPage.xaml.cs", "AppsPage.xaml.cs"];
+        string[] pages = ["DriveOptimizerPage.xaml.cs", "RepairPage.xaml.cs", "SettingsPage.xaml.cs", "AppsPage.xaml.cs"];
         foreach (string page in pages)
         {
             string file = Assert.Single(Sources(Path.Combine("src", "Niskala.UI")), f => Path.GetFileName(f) == page);

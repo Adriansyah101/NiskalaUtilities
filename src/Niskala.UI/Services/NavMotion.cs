@@ -3,10 +3,16 @@ namespace Niskala.UI.Services;
 public static class NavMotion
 {
     public const float PressedScale = 0.96f;
+    public const double FoldedAngle = 0;
+    public const double UnfoldedAngle = 180;
 
-    public static TimeSpan Accordion { get; } = TimeSpan.FromMilliseconds(220);
+    public static TimeSpan Accordion { get; } = TimeSpan.FromMilliseconds(200);
 
     public static TimeSpan Pane { get; } = TimeSpan.FromMilliseconds(240);
+
+    public static TimeSpan TabEnter { get; } = TimeSpan.FromMilliseconds(160);
+
+    public const double TabRise = 8;
 
     public static TimeSpan Press { get; } = TimeSpan.FromMilliseconds(110);
 
@@ -22,6 +28,17 @@ public static class NavMotion
         double share = Math.Min(1, Math.Abs(to - from) / span);
         return share <= 0 ? TimeSpan.Zero : TimeSpan.FromMilliseconds(Math.Max(Shortest.TotalMilliseconds, full.TotalMilliseconds * share));
     }
+
+    public static TimeSpan Interrupt(bool inFlight, TimeSpan planned) => inFlight ? TimeSpan.Zero : planned;
+
+    public static TimeSpan Enter(bool enabled) => enabled ? TabEnter : TimeSpan.Zero;
+
+    public static double ChevronAngle(bool expanded) => expanded ? UnfoldedAngle : FoldedAngle;
+
+    public static TimeSpan Turn(double from, bool expanded, bool inFlight, bool enabled) =>
+        Interrupt(inFlight, Remaining(from, ChevronAngle(expanded), UnfoldedAngle - FoldedAngle, Accordion, enabled));
+
+    public static string FoldState(bool expanded) => expanded ? "Unfolded" : "Folded";
 
     public static double AccordionTarget(bool expanded, double natural) => expanded && double.IsFinite(natural) ? Math.Max(0, natural) : 0;
 

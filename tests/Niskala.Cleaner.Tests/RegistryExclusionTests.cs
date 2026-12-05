@@ -48,6 +48,25 @@ public sealed class RegistryExclusionTests
     }
 
     [Fact]
+    public void A_restored_entry_comes_back_and_the_last_one_removes_the_file()
+    {
+        using var scratch = new ScratchFolder();
+        var store = new RegistryExclusionStore(Path.Combine(scratch.Root, RegistryExclusionStore.FileName));
+        Assert.True(store.Add(SharedDll(@"C:\Old\a.dll"), Added));
+        Assert.True(store.Add(Service("OldSvc"), Added));
+        RegistryExclusion[] saved = [.. store.Load()];
+
+        Assert.True(store.Remove(saved[0] with { Path = saved[0].Path.ToUpperInvariant(), Added = DateTimeOffset.MinValue }));
+        Assert.False(store.Remove(saved[0]));
+        Assert.Equal([saved[1].Path], store.Load().Select(e => e.Path));
+        Assert.Equal([SharedDll(@"C:\Old\a.dll")], RegistryExclusionStore.Without([SharedDll(@"C:\Old\a.dll")], store.Load()));
+
+        Assert.True(store.Remove(saved[1]));
+        Assert.False(File.Exists(store.File));
+        Assert.Empty(store.Load());
+    }
+
+    [Fact]
     public void Matching_needs_the_same_check_key_and_value()
     {
         RegistryExclusion exclusion = RegistryExclusion.For(SharedDll(@"C:\Old\a.dll"), Added);

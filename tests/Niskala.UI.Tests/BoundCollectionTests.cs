@@ -23,7 +23,7 @@ public sealed class BoundCollectionTests
         Assert.Equivalent(
             new[]
             {
-                typeof(AppItemCollection), typeof(LeftoverTreeRowCollection), typeof(ActivityRowCollection),
+                typeof(AppItemCollection), typeof(ExclusionRowCollection), typeof(LeftoverTreeRowCollection), typeof(ActivityRowCollection),
                 typeof(TimelineStepCollection), typeof(ProcessRowCollection), typeof(LogItemCollection),
                 typeof(CleanRuleRowCollection), typeof(HindranceRowCollection), typeof(IssueRowCollection),
                 typeof(CleanGroupRowCollection), typeof(IntegrityCategoryCollection), typeof(PreviewFileList),
@@ -35,6 +35,7 @@ public sealed class BoundCollectionTests
                 typeof(NavCategoryCollection), typeof(NavPageCollection),
                 typeof(TextList), typeof(ReasonList), typeof(ChangeList), typeof(RecordList),
                 typeof(ReleaseSectionList), typeof(ReleaseItemList),
+                typeof(VendorRowCollection), typeof(DriverOptionRowCollection),
             },
             BoundCollections,
             strict: true);

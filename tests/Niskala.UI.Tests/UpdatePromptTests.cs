@@ -125,8 +125,8 @@ public sealed class UpdatePromptTests
     }
 
     [Theory]
-    [InlineData(false, "Niskala Utilities 0.1.3 is available", "Update now", "Review first", "Later", "and 3 more changes on the Updates page")]
-    [InlineData(true, "Niskala Utilities 0.1.3 tersedia", "Perbarui sekarang", "Tinjau dulu", "Nanti", "dan 3 perubahan lain di halaman Pembaruan")]
+    [InlineData(false, "Niskala Utilities 0.1.3 is available", "Update now", "Review first", "Later", "and 3 more changes on the Settings page")]
+    [InlineData(true, "Niskala Utilities 0.1.3 tersedia", "Perbarui sekarang", "Tinjau dulu", "Nanti", "dan 3 perubahan lain di halaman Pengaturan")]
     public void The_dialog_speaks_both_languages(bool indonesian, string title, string now, string review, string later, string more)
     {
         Strings s = Strings.For(indonesian);

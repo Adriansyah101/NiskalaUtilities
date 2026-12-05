@@ -2,6 +2,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using Microsoft.UI.Xaml.Media;
 using Niskala.Core.Models;
 using Niskala.Core.Safety;
+using Niskala.Guardian.Startup;
+using Niskala.Scanner.Inventory;
 using Niskala.UI.Services;
 
 namespace Niskala.UI.ViewModels;
@@ -31,6 +33,8 @@ public sealed partial class AppItem : ObservableObject
 
     public bool IsWin32 => !IsStore;
 
+    public bool IsMsi => !IsStore && App.Sources.HasFlag(AppSources.Msi);
+
     public bool IsBroken => App.IsOrphan || App.IsUninstallerMissing;
 
     public bool CanBatch => !App.IsProtected && (!App.IsOrphan || App.InstallerKind == InstallerKind.Steam);
@@ -38,6 +42,18 @@ public sealed partial class AppItem : ObservableObject
     public bool IsRecent => App.InstallDate is { } date && date.DayNumber >= DateOnly.FromDateTime(DateTime.Today).DayNumber - RecentDays;
 
     public bool IsLarge => SizeForSort >= LargeBytes;
+
+    public bool IsGame => AppCategories.IsGame(App);
+
+    public bool CanModify => AppCategories.CanModify(App);
+
+    public bool CanForce => !App.IsProtected;
+
+    public bool HasInstallFolder => MeasurableFolder is not null;
+
+    public bool HasRegistryKey => AppCategories.RegistryEditorPath(App.RegistryKey) is not null;
+
+    public bool HasStartup => StartupEntries.Count > 0;
 
     public string SourceText => IsStore ? "Store" : App.Sources.HasFlag(AppSources.Msi) ? "MSI" : "Win32";
 
@@ -72,4 +88,11 @@ public sealed partial class AppItem : ObservableObject
 
     [ObservableProperty]
     public partial bool IsChecked { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsTracked { get; set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasStartup))]
+    public partial IReadOnlyList<StartupEntry> StartupEntries { get; set; } = [];
 }

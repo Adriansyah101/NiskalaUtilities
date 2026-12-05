@@ -215,10 +215,17 @@ public sealed partial class DriveGuideTests
         int expander = page.IndexOf("x:Name=\"AlternativesExpander\"", StringComparison.Ordinal);
         int strategies = page.IndexOf("ItemsSource=\"{x:Bind ViewModel.Strategies}\"", StringComparison.Ordinal);
         int footer = page.IndexOf("x:Name=\"GuideFooter\"", StringComparison.Ordinal);
-        int expanderEnd = page.IndexOf("</Expander>", expander, StringComparison.Ordinal);
+        int expanderEnd = page.IndexOf("</views:Accordion>", expander, StringComparison.Ordinal);
+        int toggle = page.IndexOf("x:Name=\"AlternativesToggle\"", StringComparison.Ordinal);
 
-        Assert.True(drawer > 0 && drawer < scroller && scroller < expander && expander < strategies && strategies < expanderEnd && expanderEnd < footer);
-        Assert.Contains("IsExpanded=\"False\"", page[expander..strategies], StringComparison.Ordinal);
+        Assert.True(drawer > 0 && drawer < scroller && scroller < toggle && toggle < expander && expander < strategies && strategies < expanderEnd && expanderEnd < footer);
+        Assert.Contains("<views:Accordion x:Name=\"AlternativesExpander\" IsExpanded=\"False\">", page, StringComparison.Ordinal);
+        Assert.Contains("<views:FoldChevron x:Name=\"AlternativesChevron\"", page[toggle..expander], StringComparison.Ordinal);
+        Assert.Contains("Click=\"OnAlternativesClick\"", page[toggle..expander], StringComparison.Ordinal);
+        Assert.DoesNotContain("<Expander", page, StringComparison.Ordinal);
+        string code = Repo.Read("src", "Niskala.UI", "Views", "DriveOptimizerPage.xaml.cs");
+        Assert.Contains("AlternativesExpander.IsExpanded = open;", code, StringComparison.Ordinal);
+        Assert.Contains("AlternativesChevron.IsExpanded = open;", code, StringComparison.Ordinal);
         Assert.Contains("Grid.Row=\"1\"", page[scroller..(scroller + 120)], StringComparison.Ordinal);
         Assert.Contains("Grid.Row=\"2\"", page[footer..(footer + 80)], StringComparison.Ordinal);
 

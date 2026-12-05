@@ -4,9 +4,13 @@ using Microsoft.Extensions.Logging;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Niskala.Core.Models;
+using Niskala.Core.Safety;
+using Niskala.Guardian.Startup;
 using Niskala.Scanner.Icons;
 using Niskala.Scanner.Inventory;
 using Niskala.Scanner.Sizing;
+using Niskala.Tracker.Logs;
+using Niskala.Uninstall.Startup;
 using Niskala.UI.Services;
 
 namespace Niskala.UI.ViewModels;
@@ -19,6 +23,8 @@ public enum AppFilter
     Large,
     Recent,
     Broken,
+    Games,
+    Tracked,
 }
 
 public enum AppSort
@@ -59,7 +65,7 @@ public sealed partial class AppsViewModel : ObservableObject, IDisposable
     public partial AppItemCollection Visible { get; set; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsAll), nameof(IsWin32), nameof(IsStore), nameof(IsLarge), nameof(IsRecent), nameof(IsBroken))]
+    [NotifyPropertyChangedFor(nameof(IsAll), nameof(IsWin32), nameof(IsStore), nameof(IsLarge), nameof(IsRecent), nameof(IsBroken), nameof(IsGames), nameof(IsTracked))]
     public partial AppFilter Filter { get; set; }
 
     [ObservableProperty]
@@ -97,6 +103,15 @@ public sealed partial class AppsViewModel : ObservableObject, IDisposable
     public partial int CountBroken { get; set; }
 
     [ObservableProperty]
+    public partial int CountGames { get; set; }
+
+    [ObservableProperty]
+    public partial int CountTracked { get; set; }
+
+    [ObservableProperty]
+    public partial string Notice { get; set; } = string.Empty;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CanBatch), nameof(HasChecked), nameof(BatchLabel))]
     [NotifyCanExecuteChangedFor(nameof(BatchRemoveCommand))]
     public partial int CheckedCount { get; set; }
@@ -106,6 +121,43 @@ public sealed partial class AppsViewModel : ObservableObject, IDisposable
     public bool HasChecked => CheckedCount > 0;
 
     public string BatchLabel => S.BatchRemove(CheckedCount);
+
+    public bool ShowRegistryApps
+    {
+        get => !AppPrefs.Current.HideRegistryApps;
+        set => ChangeView(s => s with { HideRegistryApps = !value });
+    }
+
+    public bool ShowMsiApps
+    {
+        get => !AppPrefs.Current.HideMsiApps;
+        set => ChangeView(s => s with { HideMsiApps = !value });
+    }
+
+    public bool ShowStoreApps
+    {
+        get => !AppPrefs.Current.HideStoreApps;
+        set => ChangeView(s => s with { HideStoreApps = !value });
+    }
+
+    public bool MeasureFolders
+    {
+        get => !AppPrefs.Current.SkipFolderSizes;
+        set
+        {
+            ChangeView(s => s with { SkipFolderSizes = !value });
+            if (value)
+            {
+                MeasurePending();
+            }
+        }
+    }
+
+    public static bool SourceShown(bool isStore, bool isMsi, UiSettings prefs)
+    {
+        ArgumentNullException.ThrowIfNull(prefs);
+        return isStore ? !prefs.HideStoreApps : isMsi ? !prefs.HideMsiApps : !prefs.HideRegistryApps;
+    }
 
     public bool IsAll => Filter == AppFilter.All;
 
@@ -118,6 +170,10 @@ public sealed partial class AppsViewModel : ObservableObject, IDisposable
     public bool IsRecent => Filter == AppFilter.Recent;
 
     public bool IsBroken => Filter == AppFilter.Broken;
+
+    public bool IsGames => Filter == AppFilter.Games;
+
+    public bool IsTracked => Filter == AppFilter.Tracked;
 
     public bool IsEmpty => !IsLoading && Visible.Count == 0;
 
@@ -181,7 +237,20 @@ public sealed partial class AppsViewModel : ObservableObject, IDisposable
             return item;
         })];
 
-        List<AppItem> pending = [.. _items.Where(i => i.MeasuredBytes is null && i.MeasurableFolder is not null)];
+        MeasurePending();
+        Recount();
+        Refilter();
+        _ = MarkAsync();
+    }
+
+    private void MeasurePending()
+    {
+        if (AppPrefs.Current.SkipFolderSizes)
+        {
+            return;
+        }
+
+        List<AppItem> pending = [.. _items.Where(i => i.MeasuredBytes is null && !i.SizePending && i.MeasurableFolder is not null)];
         foreach (AppItem item in pending)
         {
             item.SizePending = true;
@@ -199,10 +268,126 @@ public sealed partial class AppsViewModel : ObservableObject, IDisposable
                 _sizes.Enqueue(new SizeRequest(item.Id, item.MeasurableFolder!));
             }
         });
+    }
 
-        Recount();
+    private void ChangeView(Func<UiSettings, UiSettings> change)
+    {
+        AppPrefs.Change(change);
+        OnPropertyChanged(nameof(ShowRegistryApps));
+        OnPropertyChanged(nameof(ShowMsiApps));
+        OnPropertyChanged(nameof(ShowStoreApps));
+        OnPropertyChanged(nameof(MeasureFolders));
         Refilter();
     }
+
+    public async Task MarkAsync()
+    {
+        List<AppItem> items = _items;
+        List<InstalledApp> apps = [.. items.Select(i => i.App)];
+        (IReadOnlySet<string> tracked, IReadOnlyList<StartupEntry> startup) = await Task.Run(() =>
+        {
+            IReadOnlySet<string> ids = TrackedFrom(_services.Host.CreateInstallLogStore());
+            IReadOnlyList<StartupEntry> entries = StartupFrom(_services.Host.CreateStartupCatalog());
+            return (ids, entries);
+        });
+        if (_disposed || !ReferenceEquals(items, _items))
+        {
+            return;
+        }
+
+        foreach (AppItem item in items)
+        {
+            item.IsTracked = tracked.Contains(item.Id);
+            item.StartupEntries = AppStartup.EntriesFor(item.App, startup);
+        }
+
+        Recount();
+        if (Filter is AppFilter.Tracked)
+        {
+            Refilter();
+        }
+    }
+
+    private static IReadOnlySet<string> TrackedFrom(InstallLogStore store)
+    {
+        try
+        {
+            return TrackedApps.Ids(store.List());
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return new HashSet<string>();
+        }
+    }
+
+    private static IReadOnlyList<StartupEntry> StartupFrom(StartupCatalog catalog)
+    {
+        try
+        {
+            return catalog.List();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or System.Security.SecurityException)
+        {
+            return [];
+        }
+    }
+
+    public async Task<int> DisableStartupAsync(AppItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        IReadOnlyList<StartupEntry> entries = item.StartupEntries;
+        StartupCatalog catalog = _services.Host.CreateStartupCatalog();
+        List<int> results = await Task.Run(() => entries.Select(e => catalog.SetEnabled(e, enabled: false)).ToList());
+        int disabled = results.Count(r => r == 0);
+        item.StartupEntries = [.. entries.Where((_, i) => results[i] != 0)];
+        Recount();
+        return disabled;
+    }
+
+    public void Modify(AppItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        Report(item.CanModify ? ShellLauncher.RunCommand(item.App.ModifyPath) : 0);
+    }
+
+    public void OpenInstallFolder(AppItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        if (item.MeasurableFolder is { } folder)
+        {
+            Report(ShellLauncher.OpenFolder(folder));
+        }
+    }
+
+    public void OpenRegistry(AppItem item)
+    {
+        ArgumentNullException.ThrowIfNull(item);
+        Report(ShellLauncher.OpenRegistryEditor(item.App.RegistryKey));
+    }
+
+    public IReadOnlyList<ExportRow> ExportRows() =>
+        [.. Visible.Select(i => new ExportRow(i.Name, i.App.DisplayVersion, i.App.Publisher, i.App.InstallDate, i.SizeForSort, i.SourceText))];
+
+    public async Task ExportAsync(string path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+        {
+            return;
+        }
+
+        IReadOnlyList<ExportRow> rows = ExportRows();
+        PathGuard guard = PathGuard.ForCurrentMachine(_services.Host.LoggerFactory);
+        ExportSaveResult result = await Task.Run(() => InventoryExport.Save(path, rows, DateTimeOffset.Now, guard));
+        (Notice, Error) = result.Outcome switch
+        {
+            ExportSaveOutcome.Saved => (S.ExportSaved(rows.Count, result.Path), string.Empty),
+            ExportSaveOutcome.Refused => (string.Empty, S.ExportRefused(result.Path)),
+            ExportSaveOutcome.WrongExtension => (string.Empty, S.ExportWrongType),
+            _ => (string.Empty, S.ExportFailed(result.Error ?? string.Empty)),
+        };
+    }
+
+    private void Report(int error) => Error = error == 0 ? string.Empty : S.OpenFailed(error);
 
     public void Realized(AppItem item)
     {
@@ -328,13 +513,16 @@ public sealed partial class AppsViewModel : ObservableObject, IDisposable
     private void Refilter()
     {
         string query = Query.Trim();
-        IEnumerable<AppItem> items = _items.Where(i => Filter switch
+        UiSettings prefs = AppPrefs.Current;
+        IEnumerable<AppItem> items = _items.Where(i => SourceShown(i.IsStore, i.IsMsi, prefs)).Where(i => Filter switch
         {
             AppFilter.Win32 => i.IsWin32,
             AppFilter.Store => i.IsStore,
             AppFilter.Large => i.IsLarge,
             AppFilter.Recent => i.IsRecent,
             AppFilter.Broken => i.IsBroken,
+            AppFilter.Games => i.IsGame,
+            AppFilter.Tracked => i.IsTracked,
             _ => true,
         });
 
@@ -363,6 +551,8 @@ public sealed partial class AppsViewModel : ObservableObject, IDisposable
         CountLarge = _items.Count(i => i.IsLarge);
         CountRecent = _items.Count(i => i.IsRecent);
         CountBroken = _items.Count(i => i.IsBroken);
+        CountGames = _items.Count(i => i.IsGame);
+        CountTracked = _items.Count(i => i.IsTracked);
         long total = _items.Sum(i => i.SizeForSort ?? 0);
         Summary = S.AppsSummary(CountAll, Format.Bytes(total));
     }

@@ -8,7 +8,7 @@ using Windows.Win32.UI.WindowsAndMessaging;
 
 namespace Niskala.Interop.Desktop;
 
-public sealed unsafe class PickerOverlay : IDisposable
+public sealed unsafe partial class PickerOverlay : IDisposable
 {
     private const string WindowClass = "NiskalaPickerOverlay";
     private const uint Dim = 0x66000000;
@@ -16,6 +16,8 @@ public sealed unsafe class PickerOverlay : IDisposable
     private const uint Open = 0x00000000;
     private const int BorderWidth = 3;
     private const byte Opaque = 255;
+    private const int ExStyleIndex = -20;
+    private const nint TransparentStyle = 0x20;
 
     private static ushort s_atom;
     private static PickerOverlay? s_current;
@@ -75,6 +77,33 @@ public sealed unsafe class PickerOverlay : IDisposable
         _drawn = false;
         Highlight(_highlight);
     }
+
+    public T WithoutHitTest<T>(Func<T> probe)
+    {
+        ArgumentNullException.ThrowIfNull(probe);
+        if (_window.IsNull)
+        {
+            return probe();
+        }
+
+        nint handle = (nint)_window.Value;
+        nint style = GetWindowLongPtrW(handle, ExStyleIndex);
+        _ = SetWindowLongPtrW(handle, ExStyleIndex, style | TransparentStyle);
+        try
+        {
+            return probe();
+        }
+        finally
+        {
+            _ = SetWindowLongPtrW(handle, ExStyleIndex, style);
+        }
+    }
+
+    [LibraryImport("user32.dll")]
+    private static partial nint GetWindowLongPtrW(nint window, int index);
+
+    [LibraryImport("user32.dll")]
+    private static partial nint SetWindowLongPtrW(nint window, int index, nint value);
 
     public void Highlight(ScreenRect? target)
     {

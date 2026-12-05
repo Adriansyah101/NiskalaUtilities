@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Niskala.Core\Niskala.Core.csproj" />
+    <ProjectReference Include="..\Niskala.Guardian\Niskala.Guardian.csproj" />
   </ItemGroup>
 
   <ItemGroup>

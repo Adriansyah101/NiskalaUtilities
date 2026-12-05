@@ -15,6 +15,7 @@ public enum TransactionKind
     RegistryIntegrity,
     ResourceControl,
     DuplicateClean,
+    DriverClean,
 }
 
 public enum RemovalMethod

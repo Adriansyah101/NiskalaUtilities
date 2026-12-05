@@ -13,7 +13,7 @@ public sealed class MaintenanceRailTests
         var nav = new NavigationViewModel();
         NavCategory maintenance = nav.Categories.Single(c => c.Group == NavGroup.Maintenance);
 
-        Assert.Equal([Section.Drives, Section.Repair, Section.History], maintenance.Pages.Select(p => p.Section));
+        Assert.Equal([Section.Drives, Section.Repair, Section.DisplayDrivers, Section.History], maintenance.Pages.Select(p => p.Section));
         Assert.Equal("Drive Optimizer", Strings.For(false).NavTitle(Section.Drives));
         Assert.Equal("Optimasi Drive", Strings.For(true).NavTitle(Section.Drives));
     }
@@ -111,62 +111,162 @@ public sealed class MaintenanceRailTests
     {
         string app = Repo.Read("src", "Niskala.UI", "App.xaml.cs");
         Assert.Contains("loaded.Sanitized()", app, StringComparison.Ordinal);
-        Assert.Contains("Navigation.Select(UiSettings.StartPage(Settings.Page))", app, StringComparison.Ordinal);
+        Assert.Contains("Navigation.Select(UiSettings.StartPage(Settings.Page, LaunchRouting.StartupDisplayDrivers || safeMode))", app, StringComparison.Ordinal);
+        Assert.Contains("SystemDisplay.Instance.BootMode != BootMode.Normal", app, StringComparison.Ordinal);
         Assert.Contains("Page = UiSettings.PageId(section)", app, StringComparison.Ordinal);
+        Assert.True(app.IndexOf("StartPage(", StringComparison.Ordinal) < app.IndexOf("Navigation.Shown +=", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData("Drives", false, Section.Drives)]
+    [InlineData("Drives", true, Section.DisplayDrivers)]
+    [InlineData(null, true, Section.DisplayDrivers)]
+    [InlineData("Wipe", false, Section.Apps)]
+    public void A_display_driver_launch_opens_the_display_driver_page(string? page, bool displayDrivers, Section expected)
+    {
+        Assert.Equal(expected, UiSettings.StartPage(page, displayDrivers));
+        Assert.True(new NavigationViewModel().Select(expected));
+    }
+
+    [Fact]
+    public void Starting_on_the_display_driver_page_highlights_it_under_maintenance()
+    {
+        var navigation = new NavigationViewModel();
+        navigation.Select(UiSettings.StartPage("Apps", displayDrivers: true));
+
+        NavPage page = navigation.Page(Section.DisplayDrivers);
+        Assert.Equal(Section.DisplayDrivers, navigation.Selected);
+        Assert.True(page.IsSelected);
+        Assert.Equal(NavGroup.Maintenance, page.Category!.Group);
+        Assert.True(page.Category.IsActive);
+        Assert.True(page.Category.IsExpanded);
+        Assert.False(navigation.Page(Section.Apps).IsSelected);
+    }
+
+    [Fact]
+    public void A_second_launch_with_the_switch_is_forwarded_to_the_open_window()
+    {
+        string routing = Repo.Read("src", "Niskala.UI", "Services", "LaunchRouting.cs");
+        string app = Repo.Read("src", "Niskala.UI", "App.xaml.cs");
+        Assert.Contains("StartupInstaller is null && !StartupDisplayDrivers", routing, StringComparison.Ordinal);
+        Assert.Contains("DisplayDriversForwarded?.Invoke()", routing, StringComparison.Ordinal);
+        Assert.Contains("_services.Navigation.Select(Section.DisplayDrivers)", app, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_launcher_passes_its_whole_command_line_to_the_app()
+    {
+        string launcher = Repo.Read("native", "Niskala.Launcher", "src", "Launcher.cpp");
+        Assert.Contains("const std::wstring arguments(Arguments());", launcher, StringComparison.Ordinal);
+        Assert.Contains("info.lpParameters = arguments.empty() ? nullptr : arguments.c_str();", launcher, StringComparison.Ordinal);
     }
 }
 
 public sealed class SidebarToggleTests
 {
     [Theory]
-    [InlineData(false, false, "Dark theme", "English")]
-    [InlineData(false, true, "Light theme", "English")]
-    [InlineData(true, false, "Tema gelap", "Bahasa Indonesia")]
-    [InlineData(true, true, "Tema terang", "Bahasa Indonesia")]
-    public void The_toggles_name_the_theme_and_language_in_use(bool indonesian, bool light, string theme, string language)
+    [InlineData(false, "Settings", "Dark", "Light", "Theme", "Language")]
+    [InlineData(true, "Pengaturan", "Gelap", "Terang", "Tema", "Bahasa")]
+    public void Settings_and_its_choices_are_localized(bool indonesian, string title, string dark, string light, string theme, string language)
     {
         Strings strings = Strings.For(indonesian);
-        Assert.Equal(theme, strings.ThemeName(light));
-        Assert.Equal(language, strings.LanguageName);
-        Assert.Contains(strings.ThemeName(!light).ToLower(strings.Culture), strings.SwitchThemeHint(light).ToLower(strings.Culture), StringComparison.Ordinal);
-        Assert.Contains(indonesian ? "English" : "Bahasa Indonesia", strings.SwitchLanguageHint, StringComparison.Ordinal);
+        Assert.Equal(title, strings.NavSettings);
+        Assert.Equal(title, strings.NavTitle(Section.Settings));
+        Assert.Equal(dark, strings.SettingsThemeDark);
+        Assert.Equal(light, strings.SettingsThemeLight);
+        Assert.Equal(theme, strings.SettingsTheme);
+        Assert.Equal(language, strings.SettingsLanguage);
+        Assert.Equal("English", strings.SettingsEnglish);
+        Assert.Equal("Bahasa Indonesia", strings.SettingsIndonesian);
     }
 
     [Fact]
-    public void The_theme_toggle_follows_the_theme_in_use()
-    {
-        var nav = new NavigationViewModel();
-        var changed = new List<string?>();
-        nav.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
-
-        nav.IsLightTheme = false;
-        Assert.Equal(Strings.Current.ThemeName(false), nav.ThemeLabel);
-        Assert.Equal(NavigationViewModel.DarkGlyph, nav.ThemeGlyph);
-
-        nav.IsLightTheme = true;
-        Assert.Equal(Strings.Current.ThemeName(true), nav.ThemeLabel);
-        Assert.Equal(Strings.Current.SwitchThemeHint(true), nav.ThemeHint);
-        Assert.Equal(NavigationViewModel.LightGlyph, nav.ThemeGlyph);
-        Assert.Contains(nameof(NavigationViewModel.ThemeLabel), changed);
-        Assert.Contains(nameof(NavigationViewModel.ThemeGlyph), changed);
-        Assert.Equal(Strings.Current.LanguageName, nav.LanguageLabel);
-    }
-
-    [Fact]
-    public void Both_toggles_bind_their_state_with_a_switch_icon_and_tooltip_in_both_widths()
+    public void The_sidebar_footer_holds_one_settings_item_with_a_gear_and_the_update_dot()
     {
         string shell = Repo.Read("src", "Niskala.UI", "Views", "ShellView.xaml");
-        foreach (string toggle in (string[])["Theme", "Language"])
+        int footer = shell.IndexOf("<StackPanel Grid.Row=\"2\"", StringComparison.Ordinal);
+        string tail = shell[footer..shell.IndexOf("</StackPanel>", footer, StringComparison.Ordinal)];
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(tail, "<views:NavButton "));
+        Assert.Contains("Label=\"{x:Bind Nav.Settings.Title, Mode=OneWay}\"", tail, StringComparison.Ordinal);
+        Assert.Contains("Click=\"OnSettingsClick\"", tail, StringComparison.Ordinal);
+        Assert.Contains("Updates.IsAvailable", tail, StringComparison.Ordinal);
+        foreach (string gone in (string[])["ThemeButton", "LanguageButton", "Nav.Updates", "Nav.ThemeLabel", "Nav.LanguageLabel", "OnThemeClick", "OnLanguageClick"])
         {
-            Assert.Contains($"Label=\"{{x:Bind Nav.{toggle}Label, Mode=OneWay}}\"", shell, StringComparison.Ordinal);
-            Assert.Contains($"ToolTipService.ToolTip=\"{{x:Bind Nav.{toggle}Hint, Mode=OneWay}}\"", shell, StringComparison.Ordinal);
+            Assert.DoesNotContain(gone, shell + Repo.Read("src", "Niskala.UI", "Views", "ShellView.xaml.cs"), StringComparison.Ordinal);
         }
 
-        Assert.Contains("Glyph=\"{x:Bind Nav.ThemeGlyph, Mode=OneWay}\"", shell, StringComparison.Ordinal);
-        Assert.Equal(2, System.Text.RegularExpressions.Regex.Count(shell, "TrailingGlyph=\"&#xE8AB;\""));
-        Assert.DoesNotContain("SwitchLanguage}", shell, StringComparison.Ordinal);
-        Assert.DoesNotContain("LabelThemeButton", Repo.Read("src", "Niskala.UI", "Views", "ShellView.xaml.cs"), StringComparison.Ordinal);
+        Assert.Equal(NavigationViewModel.SettingsGlyph, new NavigationViewModel().Settings.Glyph);
+        Assert.Equal(0xE713, NavigationViewModel.SettingsGlyph[0]);
+        Assert.Contains("Section.Settings => new SettingsPage(_services.Settings)", Repo.Read("src", "Niskala.UI", "Views", "ShellView.xaml.cs"), StringComparison.Ordinal);
+        Assert.False(File.Exists(Path.Combine(Repo.Root, "src", "Niskala.UI", "Views", "UpdatesPage.xaml")));
         Assert.Contains("_services.Navigation.IsLightTheme = light;", Repo.Read("src", "Niskala.UI", "MainWindow.xaml.cs"), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_settings_page_splits_into_four_tabs_in_order()
+    {
+        string page = Repo.Read("src", "Niskala.UI", "Views", "SettingsPage.xaml");
+        int appearance = page.IndexOf("x:Name=\"AppearanceCard\"", StringComparison.Ordinal);
+        int battery = page.IndexOf("x:Name=\"BatteryCard\"", StringComparison.Ordinal);
+        int updates = page.IndexOf("x:Name=\"UpdatesCard\"", StringComparison.Ordinal);
+        Assert.True(appearance > 0 && appearance < battery && battery < updates);
+        Assert.Equal(1, System.Text.RegularExpressions.Regex.Count(page, "<SelectorBar "));
+        Assert.Equal(["GeneralTab", "PowerTab", "IntegrationsTab", "UpdatesTab"],
+            System.Text.RegularExpressions.Regex.Matches(page, "<SelectorBarItem x:Name=\"(\\w+)\"").Select(m => m.Groups[1].Value));
+        foreach (string tabs in (string[])["Pivot", "TabView", "NavigationView"])
+        {
+            Assert.DoesNotContain(tabs, page, StringComparison.Ordinal);
+        }
+
+        Assert.Contains("SelectedIndex=\"{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}\"", page, StringComparison.Ordinal);
+        Assert.Contains("SelectedIndex=\"{x:Bind ViewModel.LanguageIndex, Mode=TwoWay}\"", page, StringComparison.Ordinal);
+        Assert.Contains("Command=\"{x:Bind ViewModel.Updates.CheckCommand}\"", page, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.Updates.CurrentVersion", page, StringComparison.Ordinal);
+        Assert.Contains("ViewModel.S.AboutLicense", page, StringComparison.Ordinal);
+
+        string model = Repo.Read("src", "Niskala.UI", "ViewModels", "SettingsViewModel.cs");
+        Assert.Contains("_services.Post(_services.ToggleTheme)", model, StringComparison.Ordinal);
+        Assert.Contains("_services.Post(_services.ToggleLanguage)", model, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("battery")]
+    [InlineData("baterai")]
+    [InlineData("tema")]
+    [InlineData("language")]
+    [InlineData("update")]
+    [InlineData("Settings")]
+    public void Ctrl_K_finds_the_settings_page_by_its_keywords(string query)
+    {
+        var entry = new PaletteEntry(NavigationViewModel.SettingsGlyph, "Open settings", string.Empty, () => { }) { Keywords = Strings.SettingsKeywords };
+        Assert.True(entry.Matches(query));
+        Assert.False(entry.Matches("defrag"));
+        var battery = new PaletteEntry(NavigationViewModel.SettingsGlyph, "Battery charge limit", string.Empty, () => { }) { Keywords = Strings.BatteryKeywords };
+        Assert.True(battery.Matches("charge"));
+        Assert.True(battery.Matches("konservasi"));
+    }
+
+    [Fact]
+    public void The_palette_and_the_update_prompt_lead_to_the_settings_page()
+    {
+        string palette = Repo.Read("src", "Niskala.UI", "ViewModels", "PaletteViewModel.cs");
+        Assert.Contains("_services.Navigate(Section.Settings)", palette, StringComparison.Ordinal);
+        Assert.Contains("Keywords = Strings.SettingsKeywords", palette, StringComparison.Ordinal);
+        Assert.Contains("_services.Settings.Reveal(SettingsCard.Battery)", palette, StringComparison.Ordinal);
+        Assert.Contains("_services.Settings.Reveal(SettingsCard.Updates)", palette, StringComparison.Ordinal);
+        Assert.Contains("_services.ToggleTheme", palette, StringComparison.Ordinal);
+        Assert.Contains("_services.ToggleLanguage", palette, StringComparison.Ordinal);
+        Assert.Contains("_services.Settings.ShowUpdates();", Repo.Read("src", "Niskala.UI", "ViewModels", "UpdatesViewModel.cs"), StringComparison.Ordinal);
+        Assert.Contains("_services.Settings.ShowUpdates();", Repo.Read("src", "Niskala.UI", "Views", "ShellView.xaml.cs"), StringComparison.Ordinal);
+        Assert.DoesNotContain("Section.Updates", palette, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_saved_updates_page_opens_settings()
+    {
+        Assert.Equal(Section.Settings, UiSettings.StartPage(UiSettings.LegacyUpdatesPage));
+        Assert.Equal(nameof(Section.Settings), (new UiSettings { Page = "Updates" }).Sanitized().Page);
+        Assert.Equal(Section.Settings, UiSettings.StartPage(nameof(Section.Settings)));
     }
 
     [Fact]

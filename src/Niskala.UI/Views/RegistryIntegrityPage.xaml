@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Niskala.UI.ViewModels"
+    xmlns:views="using:Niskala.UI.Views"
     xmlns:services="using:Niskala.UI.Services">
   <UserControl.Resources>
     <DataTemplate x:Key="IssueTemplate" x:DataType="vm:IssueRow">
@@ -85,6 +86,57 @@
                 IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Visibility="{x:Bind services:Format.Visible(ViewModel.ScanIsPrimary), Mode=OneWay}" />
         <Button x:Name="ScanPlain" Content="{x:Bind ViewModel.S.Scan}" Command="{x:Bind ViewModel.ScanCommand}"
                 IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" Visibility="{x:Bind services:Format.Collapsed(ViewModel.ScanIsPrimary), Mode=OneWay}" />
+        <Button x:Name="OptionsExclusionsButton" VerticalAlignment="Top" AutomationProperties.Name="{x:Bind ViewModel.S.OptionsAndExclusions}">
+          <Grid>
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <FontIcon Glyph="&#xE713;" FontSize="14" />
+              <TextBlock Text="{x:Bind ViewModel.S.OptionsAndExclusions}" />
+            </StackPanel>
+            <Ellipse x:Name="OptionsExclusionsButtonBadge" Width="8" Height="8" Margin="0,-6,-10,0" HorizontalAlignment="Right" VerticalAlignment="Top" Fill="{ThemeResource NiskalaAccentBrush}"
+                     Visibility="{x:Bind services:Format.Visible(ViewModel.HasIgnored), Mode=OneWay}" />
+          </Grid>
+          <Button.Flyout>
+            <Flyout Placement="BottomEdgeAlignedRight" Opening="OnExclusionsOpening">
+              <StackPanel x:Name="OptionsExclusionsPanel" Spacing="12" MinWidth="300" MaxWidth="420">
+                <TextBlock Text="{x:Bind ViewModel.S.OptionsAndExclusions}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                <CheckBox x:Name="RestorePointOption" Content="{x:Bind ViewModel.S.RestorePointOption}" IsChecked="{x:Bind ViewModel.CreateRestorePoint, Mode=TwoWay}" />
+                <Rectangle Height="1" Fill="{ThemeResource NiskalaStrokeBrush}" />
+                <Grid ColumnSpacing="8">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <StackPanel Spacing="2">
+                    <TextBlock Text="{x:Bind ViewModel.S.ExclusionsTitle}" Style="{StaticResource SectionLabelStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.IgnoredText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" />
+                  </StackPanel>
+                  <HyperlinkButton Grid.Column="1" Content="{x:Bind ViewModel.S.ClearIgnored}" Command="{x:Bind ViewModel.ClearIgnoredCommand}"
+                                   Visibility="{x:Bind services:Format.Visible(ViewModel.HasIgnored), Mode=OneWay}" />
+                </Grid>
+                <ScrollViewer x:Name="ExclusionScroller" MaxHeight="260" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                  <ItemsControl x:Name="ExclusionList" ItemsSource="{x:Bind ViewModel.Exclusions}" IsTabStop="False">
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ExclusionRow">
+                        <Grid ColumnSpacing="8" Padding="0,4" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="0,0,0,1">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                          </Grid.ColumnDefinitions>
+                          <StackPanel Spacing="1">
+                            <TextBlock Text="{x:Bind Place}" Style="{StaticResource MonoTextStyle}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind Place}" />
+                            <TextBlock Text="{x:Bind Kind}" Style="{StaticResource CaptionMutedStyle}" />
+                          </StackPanel>
+                          <Button Grid.Column="1" Content="{x:Bind RestoreText}" Command="{x:Bind RestoreCommand}" VerticalAlignment="Center" AutomationProperties.Name="{x:Bind Place}" />
+                        </Grid>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
+                </ScrollViewer>
+                <TextBlock Text="{x:Bind ViewModel.S.ExclusionsEmpty}" Style="{StaticResource CaptionMutedStyle}" Visibility="{x:Bind services:Format.Collapsed(ViewModel.HasIgnored), Mode=OneWay}" />
+              </StackPanel>
+            </Flyout>
+          </Button.Flyout>
+        </Button>
         <Button x:Name="FixButton" Style="{StaticResource AccentButtonStyle}" Content="{x:Bind ViewModel.S.RepairSelected}" Click="OnFix"
                 IsEnabled="{x:Bind ViewModel.CanFix, Mode=OneWay}" />
         <Button Content="{x:Bind ViewModel.S.Cancel}" Command="{x:Bind ViewModel.CancelCommand}" IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
@@ -124,29 +176,17 @@
       </ItemsRepeater.ItemTemplate>
     </ItemsRepeater>
 
-    <Grid Grid.Row="3" ColumnSpacing="12">
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="*" />
-        <ColumnDefinition Width="Auto" />
-        <ColumnDefinition Width="Auto" />
-      </Grid.ColumnDefinitions>
-      <StackPanel Orientation="Horizontal" Spacing="6">
+    <views:WrapPanel x:Name="SelectionOptions" Grid.Row="3" HorizontalSpacing="16" VerticalSpacing="6">
+      <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
         <Button Content="{x:Bind ViewModel.S.SelectAll}" Command="{x:Bind ViewModel.SelectAllCommand}" />
         <Button Content="{x:Bind ViewModel.S.SelectNone}" Command="{x:Bind ViewModel.SelectNoneCommand}" />
       </StackPanel>
-      <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="10" VerticalAlignment="Center" Margin="8,0,0,0">
+      <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
         <ProgressRing IsActive="{x:Bind ViewModel.IsBusy, Mode=OneWay}" Width="16" Height="16" />
         <TextBlock Text="{x:Bind ViewModel.Status, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
         <TextBlock Text="{x:Bind ViewModel.Summary, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
       </StackPanel>
-      <StackPanel x:Name="IgnoreList" Grid.Column="2" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
-                  Visibility="{x:Bind services:Format.Visible(ViewModel.HasIgnored), Mode=OneWay}">
-        <TextBlock Text="{x:Bind ViewModel.IgnoredText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
-        <HyperlinkButton Content="{x:Bind ViewModel.S.ClearIgnored}" Command="{x:Bind ViewModel.ClearIgnoredCommand}" />
-      </StackPanel>
-      <CheckBox Grid.Column="3" Content="{x:Bind ViewModel.S.RestorePointOption}" IsChecked="{x:Bind ViewModel.CreateRestorePoint, Mode=TwoWay}" />
-    </Grid>
+    </views:WrapPanel>
 
     <Border Grid.Row="4" Style="{StaticResource CardStyle}" Padding="4">
       <Grid>
@@ -155,23 +195,24 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="vm:IntegrityCategory">
                 <StackPanel x:Name="IssueGroup" Spacing="2" Margin="0,4,0,8" Visibility="{x:Bind services:Format.Visible(ShowsRows), Mode=OneWay}">
-                  <Grid ColumnSpacing="10" Padding="4,4,12,4" Background="{ThemeResource NiskalaSurfaceRaisedBrush}" CornerRadius="6">
-                    <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="Auto" />
-                      <ColumnDefinition Width="Auto" />
-                      <ColumnDefinition Width="*" />
-                      <ColumnDefinition Width="Auto" />
-                    </Grid.ColumnDefinitions>
-                    <Button Command="{x:Bind ToggleExpandedCommand}" Background="Transparent" BorderThickness="0" Padding="8,6" VerticalAlignment="Center"
-                            ToolTipService.ToolTip="{x:Bind services:Strings.Current.ToggleGroup}" AutomationProperties.Name="{x:Bind services:Strings.Current.ToggleGroup}">
-                      <FontIcon Glyph="{x:Bind ExpandGlyph, Mode=OneWay}" FontSize="12" />
-                    </Button>
-                    <FontIcon Grid.Column="1" Glyph="{x:Bind Glyph}" FontSize="15" Foreground="{ThemeResource NiskalaAccentBrush}" />
-                    <TextBlock Grid.Column="2" Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
-                    <TextBlock Grid.Column="3" Text="{x:Bind CountText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
-                  </Grid>
-                  <ItemsControl ItemsSource="{x:Bind Rows}" ItemTemplate="{StaticResource IssueTemplate}" Margin="12,0,0,0"
-                                Visibility="{x:Bind services:Format.Visible(IsExpanded), Mode=OneWay}" />
+                  <Button x:Name="IssueGroupToggle" Style="{StaticResource FoldHeaderStyle}" Padding="12,8" Background="{ThemeResource NiskalaSurfaceRaisedBrush}"
+                          Command="{x:Bind ToggleExpandedCommand}" ToolTipService.ToolTip="{x:Bind services:Strings.Current.ToggleGroup}" AutomationProperties.Name="{x:Bind Title}">
+                    <Grid ColumnSpacing="10">
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                      </Grid.ColumnDefinitions>
+                      <FontIcon Glyph="{x:Bind Glyph}" FontSize="15" Foreground="{ThemeResource NiskalaAccentBrush}" />
+                      <TextBlock Grid.Column="1" Text="{x:Bind Title}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                      <TextBlock Grid.Column="2" Text="{x:Bind CountText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
+                      <views:FoldChevron Grid.Column="3" IsExpanded="{x:Bind IsExpanded, Mode=OneWay}" />
+                    </Grid>
+                  </Button>
+                  <views:Accordion x:Name="IssueBody" IsExpanded="{x:Bind IsExpanded, Mode=OneWay}">
+                    <ItemsControl ItemsSource="{x:Bind Rows}" ItemTemplate="{StaticResource IssueTemplate}" Margin="12,0,0,0" />
+                  </views:Accordion>
                 </StackPanel>
               </DataTemplate>
             </ItemsControl.ItemTemplate>

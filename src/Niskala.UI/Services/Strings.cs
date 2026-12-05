@@ -31,15 +31,7 @@ public sealed partial class Strings
     public string Administrator => T("Administrator", "Administrator");
     public string PaletteLauncher => T("Search apps or run a command", "Cari aplikasi atau jalankan perintah");
     public string PalettePlaceholder => T("Type an app name or a command…", "Ketik nama aplikasi atau perintah…");
-    public string ThemeLight => T("Light theme", "Tema terang");
-    public string ThemeDark => T("Dark theme", "Tema gelap");
-    public string LanguageName => T("English", "Bahasa Indonesia");
-    public string SwitchLanguageHint => T("Switch to Bahasa Indonesia", "Ganti ke bahasa Inggris (English)");
     public string HistoryDuplicates => T("Duplicate files", "Berkas duplikat");
-
-    public string ThemeName(bool light) => light ? ThemeLight : ThemeDark;
-
-    public string SwitchThemeHint(bool light) => light ? T("Switch to the dark theme", "Ganti ke tema gelap") : T("Switch to the light theme", "Ganti ke tema terang");
 
     public string NavApps => T("Apps", "Aplikasi");
     public string NavTracker => T("Install Tracker", "Pemantau Instalasi");
@@ -215,7 +207,9 @@ public sealed partial class Strings
     public string PickerTitle => NavPicker;
     public string PickerSubtitle => T("Point at a window, a desktop icon or a tray icon to find the app behind it, or choose its file.", "Arahkan ke jendela, ikon desktop, atau ikon tray untuk menemukan aplikasi di baliknya, atau pilih berkasnya.");
     public string PickerStart => T("Start aiming", "Mulai membidik");
-    public string PickerInstructions => T("Niskala steps aside and dims the screen. Move the pointer over a window, a desktop icon or a tray icon, click to pick it, press Esc to stop. Hidden tray icons: click the taskbar's arrow first.", "Niskala menyingkir dan meredupkan layar. Gerakkan penunjuk ke jendela, ikon desktop, atau ikon tray, klik untuk memilih, tekan Esc untuk berhenti. Ikon tray tersembunyi: klik dulu panah di taskbar.");
+    public string PickerInstructions => T("Niskala steps aside and dims the screen. Move the pointer over a window, a desktop icon, a taskbar button or a tray icon, click to pick it, press Esc to stop. Hidden tray icons: click the taskbar's arrow first.", "Niskala menyingkir dan meredupkan layar. Gerakkan penunjuk ke jendela, ikon desktop, tombol taskbar, atau ikon tray, klik untuk memilih, tekan Esc untuk berhenti. Ikon tray tersembunyi: klik dulu panah di taskbar.");
+
+    public string PickerDropHint => T("Or drop a program or shortcut (.exe, .lnk) from Explorer or the desktop onto this card.", "Atau seret program atau shortcut (.exe, .lnk) dari Explorer atau desktop ke kartu ini.");
     public string PickerPointAt => T("Point at a window, a desktop icon or a tray icon", "Arahkan ke jendela, ikon desktop, atau ikon tray");
     public string PickerBrowse => T("Browse File / Shortcut…", "Pilih Berkas / Pintasan…");
     public string PickTargetTitle => T("Choose a program or a shortcut", "Pilih program atau pintasan");
@@ -300,10 +294,6 @@ public sealed partial class Strings
     public string PaletteStartupHint => T("Switch programs that start at sign-in", "Atur program yang berjalan saat masuk");
     public string PaletteRepair => NavRepair;
     public string PaletteRepairHint => T("DISM, SFC, network resets and an online disk scan", "DISM, SFC, setel ulang jaringan, dan pindai disk online");
-    public string PaletteTheme => T("Switch theme", "Ganti tema");
-    public string PaletteThemeHint => T("Dark slate or light", "Dark slate atau terang");
-    public string PaletteLanguage => T("Switch language", "Ganti bahasa");
-    public string PaletteLanguageHint => T("English or Bahasa Indonesia", "Bahasa Indonesia atau English");
 
     public static void Use(bool indonesian) => Current = new Strings(indonesian);
 
@@ -380,6 +370,8 @@ public sealed partial class Strings
 
     public string EmptyFoldersRemoved(int count) => T($"{count} empty folders removed.", $"{count} folder kosong dihapus.");
 
+    public string FromInstallLogAndScan(int logged, int scanned, int reverts) => T($"{logged} items from the install log, {scanned} more from the leftover scan, {reverts} values to write back.", $"{logged} item dari log instalasi, {scanned} lagi dari pindaian sisa, {reverts} nilai akan ditulis balik.");
+
     public string FromInstallLog(int items, int reverts) => T($"{items} items from the install log, {reverts} values to write back.", $"{items} item dari log instalasi, {reverts} nilai akan ditulis balik.");
 
     public string LeftoversFound(int items, int excluded) => T($"{items} found; {excluded} protected matches left out.", $"{items} ditemukan; {excluded} kecocokan terlindungi disisihkan.");
@@ -409,6 +401,7 @@ public sealed partial class Strings
         LeftoverSignal.MissingProgram => T("Its program is gone", "Programnya sudah tidak ada"),
         LeftoverSignal.PackageFamily => T("Data of the Store app's package", "Data paket aplikasi Store"),
         LeftoverSignal.PersonalData => T("May hold saves: not selected", "Mungkin berisi save: tidak dicentang"),
+        LeftoverSignal.DriverComponent => T("Part of the display driver", "Bagian driver tampilan"),
         _ => T("Recorded by the install tracker", "Direkam pemantau instalasi"),
     };
 
@@ -519,6 +512,7 @@ public sealed partial class Strings
         PickerTargetKind.TrayIcon => T("tray icon", "ikon tray"),
         PickerTargetKind.DesktopIcon => T("desktop icon", "ikon desktop"),
         PickerTargetKind.File => T("file", "berkas"),
+        PickerTargetKind.TaskbarButton => T("taskbar button", "tombol taskbar"),
         _ => T("window", "jendela"),
     };
 
@@ -529,6 +523,7 @@ public sealed partial class Strings
         PickerMatch.InstallFolder => T("its install folder", "folder instalasinya"),
         PickerMatch.DisplayIcon => T("its icon file", "berkas ikonnya"),
         PickerMatch.ShortcutProduct => T("its Windows Installer shortcut", "shortcut Windows Installer-nya"),
+        PickerMatch.AppUserModelId => T("its app ID on the taskbar", "ID aplikasinya di taskbar"),
         _ => T("nothing", "tidak ada"),
     };
 
@@ -545,6 +540,7 @@ public sealed partial class Strings
         Niskala.Guardian.Journal.TransactionKind.RegistryIntegrity => NavRegistry,
         Niskala.Guardian.Journal.TransactionKind.ResourceControl => NavResources,
         Niskala.Guardian.Journal.TransactionKind.DuplicateClean => HistoryDuplicates,
+        Niskala.Guardian.Journal.TransactionKind.DriverClean => NavDisplayDrivers,
         _ => T("Install rollback", "Rollback instalasi"),
     };
 

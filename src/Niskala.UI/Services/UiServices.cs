@@ -21,8 +21,9 @@ public enum Section
     Suspend,
     Drives,
     Repair,
+    DisplayDrivers,
     History,
-    Updates,
+    Settings,
 }
 
 public sealed class UiServices : IDisposable
@@ -54,8 +55,10 @@ public sealed class UiServices : IDisposable
         Suspend = new SuspendViewModel(this);
         Drives = new DriveOptimizerViewModel(this);
         Repair = new RepairViewModel(this);
+        DisplayDrivers = new DisplayDriverViewModel(this);
         History = new HistoryViewModel(this);
         Updates = new UpdatesViewModel(this);
+        Settings = new SettingsViewModel(this);
         Palette = new PaletteViewModel(this);
         Navigation.CanLeave = section => section == Section.Apps || Apps.Inspector.Leave(FlowExit.Navigate);
         Apps.Inspector.LockChanged += () =>
@@ -107,16 +110,20 @@ public sealed class UiServices : IDisposable
 
     public RepairViewModel Repair { get; }
 
+    public DisplayDriverViewModel DisplayDrivers { get; }
+
     public HistoryViewModel History { get; }
 
     public UpdatesViewModel Updates { get; }
+
+    public SettingsViewModel Settings { get; }
 
     public PaletteViewModel Palette { get; }
 
     public NavigationViewModel Navigation { get; } = new();
 
     public bool IsBusy =>
-        Apps.Inspector.IsBusy || Apps.Inspector.ShowScrim || Repair.IsRunning || Drives.IsRunning || Tracker.IsRecording || Tracker.IsBusy || Updates.IsDownloading ||
+        Apps.Inspector.IsBusy || Apps.Inspector.ShowScrim || Repair.IsRunning || DisplayDrivers.IsBusy || Drives.IsRunning || Tracker.IsRecording || Tracker.IsBusy || Updates.IsDownloading ||
         ((TaskViewModel[])[QuickScan, SelectiveClean, Integrity, Resources, Suspend]).Any(t => t.IsBusy);
 
     public bool Navigate(Section section) => Navigation.Select(section);

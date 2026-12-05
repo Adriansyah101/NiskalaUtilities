@@ -231,12 +231,14 @@ public sealed class CleaningPagesTests
         Assert.Equal(8, row.Hidden);
         Assert.True(row.HasMore);
         Assert.Equal(Strings.Current.MoreFiles(8), row.MoreText);
-        Assert.Equal("\uE70E", row.ExpandGlyph);
+
+        row.ToggleExpandedCommand.Execute(null);
+        Assert.False(row.IsExpanded);
+        Assert.Equal(CleanRuleRow.PreviewLimit, row.Files.Count);
 
         row.Preview = new RulePreview(row.Rule);
         Assert.False(row.IsExpanded);
         Assert.Empty(row.Files);
-        Assert.Equal("\uE70D", row.ExpandGlyph);
     }
 
     [Theory]

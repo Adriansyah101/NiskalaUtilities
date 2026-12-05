@@ -7,6 +7,8 @@ namespace Niskala.UI.Services;
 
 internal static class Format
 {
+    private const double NestedIndent = 28;
+
     private static readonly string[] Units = ["B", "KB", "MB", "GB", "TB"];
 
     public static CultureInfo Culture => Strings.Current.Culture;
@@ -38,6 +40,8 @@ internal static class Format
 
     public static Visibility Collapsed(bool value) => value ? Visibility.Collapsed : Visibility.Visible;
 
+    public static Thickness Indent(bool nested) => nested ? new Thickness(NestedIndent, 0, 0, 0) : default;
+
     public static Visibility VisibleText(string? text) => string.IsNullOrWhiteSpace(text) ? Visibility.Collapsed : Visibility.Visible;
 
     public static Visibility NoText(string? text) => string.IsNullOrEmpty(text) ? Visibility.Visible : Visibility.Collapsed;
@@ -47,6 +51,8 @@ internal static class Format
     public static Visibility Empty(int count) => count == 0 ? Visibility.Visible : Visibility.Collapsed;
 
     public static bool Not(bool value) => !value;
+
+    public static bool Same(int value, int expected) => value == expected;
 
     public static bool HasText(string? text) => !string.IsNullOrWhiteSpace(text);
 

@@ -42,9 +42,6 @@ public sealed partial class NavPage : ObservableObject
 
 public sealed partial class NavCategory : ObservableObject
 {
-    private const string ExpandedChevron = "";
-    private const string CollapsedChevron = "";
-
     private readonly NavigationViewModel _owner;
 
     internal NavCategory(NavigationViewModel owner, NavGroup group, string glyph)
@@ -64,7 +61,7 @@ public sealed partial class NavCategory : ObservableObject
     public partial string Title { get; set; } = string.Empty;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(ShowPages), nameof(Chevron))]
+    [NotifyPropertyChangedFor(nameof(IsOpen), nameof(ShowPages))]
     public partial bool IsExpanded { get; set; }
 
     [ObservableProperty]
@@ -76,8 +73,6 @@ public sealed partial class NavCategory : ObservableObject
     public bool ShowPages => IsExpanded && _owner.IsPaneOpen;
 
     public bool IsCompact => !_owner.IsPaneOpen;
-
-    public string Chevron => IsExpanded ? ExpandedChevron : CollapsedChevron;
 
     public double ButtonHeight => _owner.CategoryButtonHeight;
 
@@ -111,10 +106,7 @@ public sealed partial class NavigationViewModel : ObservableObject
     public const double DensePageHeight = 30;
     public const double PaneGap = 6;
     public const double DensePaneGap = 2;
-    public const string DarkGlyph = "";
-    public const string LightGlyph = "";
-    public const string LanguageGlyph = "";
-    public const string SwitchGlyph = "";
+    public const string SettingsGlyph = "";
 
     private bool _autoCompact;
 
@@ -123,8 +115,8 @@ public sealed partial class NavigationViewModel : ObservableObject
         Add(NavGroup.Apps, "", (Section.Apps, ""), (Section.Tracker, ""), (Section.Picker, ""));
         Add(NavGroup.Cleaning, "", (Section.QuickScan, ""), (Section.SelectiveClean, ""), (Section.Registry, ""));
         Add(NavGroup.Performance, "", (Section.Resources, ""), (Section.Suspend, ""));
-        Add(NavGroup.Maintenance, "", (Section.Drives, ""), (Section.Repair, ""), (Section.History, ""));
-        Updates = new NavPage(this, Section.Updates, "", null);
+        Add(NavGroup.Maintenance, "", (Section.Drives, ""), (Section.Repair, ""), (Section.DisplayDrivers, ""), (Section.History, ""));
+        Settings = new NavPage(this, Section.Settings, SettingsGlyph, null);
         Relabel(Strings.Current);
         Mark(Page(Section.Apps));
     }
@@ -135,7 +127,7 @@ public sealed partial class NavigationViewModel : ObservableObject
 
     public NavCategoryCollection Categories { get; } = [];
 
-    public NavPage Updates { get; }
+    public NavPage Settings { get; }
 
     [ObservableProperty]
     public partial Section Selected { get; private set; }
@@ -165,20 +157,9 @@ public sealed partial class NavigationViewModel : ObservableObject
     public double PageButtonHeight => IsDense ? DensePageHeight : PageHeight;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ThemeLabel), nameof(ThemeHint), nameof(ThemeGlyph))]
     public partial bool IsLightTheme { get; set; }
 
-    public string ThemeLabel => Strings.Current.ThemeName(IsLightTheme);
-
-    public string ThemeHint => Strings.Current.SwitchThemeHint(IsLightTheme);
-
-    public string ThemeGlyph => IsLightTheme ? LightGlyph : DarkGlyph;
-
-    public string LanguageLabel => Strings.Current.LanguageName;
-
-    public string LanguageHint => Strings.Current.SwitchLanguageHint;
-
-    public IEnumerable<NavPage> Pages => Categories.SelectMany(c => c.Pages).Append(Updates);
+    public IEnumerable<NavPage> Pages => Categories.SelectMany(c => c.Pages).Append(Settings);
 
     public NavPage Page(Section section) => Pages.First(p => p.Section == section);
 
@@ -254,11 +235,6 @@ public sealed partial class NavigationViewModel : ObservableObject
         {
             page.Title = strings.NavTitle(page.Section);
         }
-
-        OnPropertyChanged(nameof(ThemeLabel));
-        OnPropertyChanged(nameof(ThemeHint));
-        OnPropertyChanged(nameof(LanguageLabel));
-        OnPropertyChanged(nameof(LanguageHint));
     }
 
     partial void OnIsDenseChanged(bool value)
@@ -268,7 +244,7 @@ public sealed partial class NavigationViewModel : ObservableObject
             category.DensityChanged();
         }
 
-        Updates.DensityChanged();
+        Settings.DensityChanged();
     }
 
     partial void OnIsPaneOpenChanged(bool value)

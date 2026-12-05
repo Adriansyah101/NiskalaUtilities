@@ -490,6 +490,7 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
     public partial bool HasInspection { get; set; }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsScheduleOn))]
     public partial int ScheduleIndex { get; set; }
 
     [ObservableProperty]
@@ -816,6 +817,8 @@ public sealed partial class DriveOptimizerViewModel : ObservableObject, IDisposa
     }
 
     partial void OnIsGuideOpenChanged(bool value) => ShowGuide(resetGoal: true);
+
+    public bool IsScheduleOn => ScheduleIndex > 0;
 
     partial void OnScheduleIndexChanged(int value)
     {

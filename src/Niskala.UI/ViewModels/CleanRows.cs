@@ -124,7 +124,7 @@ public sealed partial class CleanRuleRow : ObservableObject
     public partial RulePreview? Preview { get; set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ExpandGlyph), nameof(Files))]
+    [NotifyPropertyChangedFor(nameof(Files))]
     public partial bool IsExpanded { get; set; }
 
     public string Summary => Preview is null ? Strings.Current.NotScanned : Strings.Current.PreviewSummary(Preview);
@@ -137,7 +137,7 @@ public sealed partial class CleanRuleRow : ObservableObject
 
     public int FileCount => IsReady ? Preview!.Count : 0;
 
-    public PreviewFileList Files => IsExpanded && IsReady ? _files ??= Build() : NoFiles;
+    public PreviewFileList Files => (IsExpanded || _files is not null) && IsReady ? _files ??= Build() : NoFiles;
 
     public int Hidden => IsReady ? Math.Max(0, Preview!.Count - PreviewLimit) : 0;
 
@@ -145,7 +145,6 @@ public sealed partial class CleanRuleRow : ObservableObject
 
     public string MoreText => HasMore ? Strings.Current.MoreFiles(Hidden) : string.Empty;
 
-    public string ExpandGlyph => IsExpanded ? "" : "";
 
     partial void OnPreviewChanged(RulePreview? value)
     {
@@ -215,10 +214,8 @@ public sealed partial class CleanGroupRow : ObservableObject
     public CleanRuleRowCollection Visible { get; } = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ExpandGlyph))]
     public partial bool IsExpanded { get; set; }
 
-    public string ExpandGlyph => IsExpanded ? "" : "";
 
     public bool? IsChecked
     {

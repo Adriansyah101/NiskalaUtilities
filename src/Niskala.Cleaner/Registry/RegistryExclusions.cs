@@ -70,6 +70,33 @@ public sealed class RegistryExclusionStore(string file)
         }
     }
 
+    public bool Remove(RegistryExclusion exclusion)
+    {
+        ArgumentNullException.ThrowIfNull(exclusion);
+        lock (_gate)
+        {
+            List<RegistryExclusion> current = [.. Read()];
+            int removed = current.RemoveAll(e => e.Kind == exclusion.Kind
+                && string.Equals(e.Path, exclusion.Path, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(e.ValueName ?? string.Empty, exclusion.ValueName ?? string.Empty, StringComparison.OrdinalIgnoreCase));
+            if (removed == 0)
+            {
+                return false;
+            }
+
+            if (current.Count == 0)
+            {
+                System.IO.File.Delete(file);
+            }
+            else
+            {
+                Write(current);
+            }
+
+            return true;
+        }
+    }
+
     public int Clear()
     {
         lock (_gate)

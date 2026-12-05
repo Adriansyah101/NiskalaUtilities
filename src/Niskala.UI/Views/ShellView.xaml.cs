@@ -45,6 +45,18 @@ public sealed partial class ShellView : UserControl
 
     public UpdatesViewModel Updates => _services.Updates;
 
+    public TrackerViewModel Tracker => _services.Tracker;
+
+    private void OnInstallerBannerClose(InfoBar sender, object args) => Tracker.DismissDetectedCommand.Execute(null);
+
+    private void OnRecordDetectedClick(object sender, RoutedEventArgs e)
+    {
+        if (Tracker.Detected is { } detected)
+        {
+            Confirm.Ask(RecordDetectedButton, S.InstallerRestartConfirm(detected.Name), S.CloseAndRecord, () => Tracker.RecordDetectedCommand.Execute(null));
+        }
+    }
+
     public static double PaletteWidthFor(double available) => Math.Max(0, Math.Min(PaletteWidth, available - (2 * PaletteMargin)));
 
     private void OnSizeChanged(object sender, SizeChangedEventArgs e) => Nav.Fit(e.NewSize.Width, e.NewSize.Height);
@@ -130,11 +142,16 @@ public sealed partial class ShellView : UserControl
         }
     }
 
-    private void OnUpdatesClick(object sender, RoutedEventArgs e) => Nav.Select(Section.Updates);
+    private void OnSettingsClick(object sender, RoutedEventArgs e)
+    {
+        if (_services.Updates.IsAvailable)
+        {
+            _services.Settings.ShowUpdates();
+            return;
+        }
 
-    private void OnThemeClick(object sender, RoutedEventArgs e) => _services.ToggleTheme();
-
-    private void OnLanguageClick(object sender, RoutedEventArgs e) => _services.ToggleLanguage();
+        Nav.Select(Section.Settings);
+    }
 
     private void ForgetHiddenPages()
     {
@@ -159,8 +176,9 @@ public sealed partial class ShellView : UserControl
                 Section.Suspend => new ProcessSuspendPage(_services.Suspend),
                 Section.Drives => new DriveOptimizerPage(_services.Drives),
                 Section.Repair => new RepairPage(_services.Repair),
+                Section.DisplayDrivers => new DisplayDriverPage(_services.DisplayDrivers),
                 Section.History => new HistoryPage(_services.History),
-                Section.Updates => new UpdatesPage(_services.Updates),
+                Section.Settings => new SettingsPage(_services.Settings),
                 _ => new AppsPage(_services.Apps),
             };
             _pages[section] = page;
@@ -186,6 +204,9 @@ public sealed partial class ShellView : UserControl
                 break;
             case Section.Drives:
                 _services.Drives.EnsureLoaded();
+                break;
+            case Section.DisplayDrivers:
+                _services.DisplayDrivers.EnsureLoaded();
                 break;
             case Section.History:
                 _services.History.EnsureLoaded();

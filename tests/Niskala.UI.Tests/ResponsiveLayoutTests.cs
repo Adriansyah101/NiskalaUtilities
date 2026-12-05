@@ -120,7 +120,7 @@ public sealed class ResponsiveLayoutTests
         Assert.True(nav.IsDense);
         Assert.Equal(NavigationViewModel.DenseCategoryHeight, apps.ButtonHeight);
         Assert.Equal(NavigationViewModel.DensePageHeight, apps.Pages[0].ButtonHeight);
-        Assert.Equal(NavigationViewModel.DenseCategoryHeight, nav.Updates.ButtonHeight);
+        Assert.Equal(NavigationViewModel.DenseCategoryHeight, nav.Settings.ButtonHeight);
         Assert.Equal(NavigationViewModel.DensePaneGap, nav.PaneSpacing);
         Assert.Contains(nameof(NavCategory.ButtonHeight), changed);
 
@@ -159,7 +159,7 @@ public sealed class ResponsiveLayoutTests
     [Fact]
     public void Pages_use_proportional_columns_instead_of_fixed_pixel_widths()
     {
-        foreach (string page in (string[])["HistoryPage", "RepairPage", "TrackerPage", "UpdatesPage", "DriveOptimizerPage", "LeftoverReviewView"])
+        foreach (string page in (string[])["HistoryPage", "RepairPage", "TrackerPage", "SettingsPage", "DriveOptimizerPage", "LeftoverReviewView"])
         {
             string xaml = Repo.Read("src", "Niskala.UI", "Views", page + ".xaml");
             Assert.DoesNotMatch(@"<ColumnDefinition Width=""[0-9]{3}""", xaml);

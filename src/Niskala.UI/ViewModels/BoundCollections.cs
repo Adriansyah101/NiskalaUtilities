@@ -4,6 +4,8 @@ namespace Niskala.UI.ViewModels;
 
 public sealed partial class AppItemCollection : ObservableCollection<AppItem>;
 
+public sealed partial class ExclusionRowCollection : ObservableCollection<ExclusionRow>;
+
 public sealed partial class LeftoverTreeRowCollection : ObservableCollection<LeftoverTreeRow>;
 
 public sealed partial class ActivityRowCollection : ObservableCollection<ActivityRow>;
@@ -45,6 +47,10 @@ public sealed partial class AttributeRowCollection : ObservableCollection<Attrib
 public sealed partial class RepairRowCollection : ObservableCollection<RepairRow>;
 
 public sealed partial class LogLineCollection : ObservableCollection<LogLine>;
+
+public sealed partial class VendorRowCollection : ObservableCollection<VendorRow>;
+
+public sealed partial class DriverOptionRowCollection : ObservableCollection<DriverOptionRow>;
 
 public sealed partial class TransactionItemCollection : ObservableCollection<TransactionItem>;
 

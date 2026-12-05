@@ -34,8 +34,9 @@ public sealed partial class Strings
         Section.Suspend => NavSuspend,
         Section.Drives => NavDrives,
         Section.Repair => NavRepair,
+        Section.DisplayDrivers => NavDisplayDrivers,
         Section.History => NavHistory,
-        Section.Updates => NavUpdates,
+        Section.Settings => NavSettings,
         _ => NavApps,
     };
 

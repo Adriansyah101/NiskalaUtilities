@@ -24,6 +24,9 @@ public sealed partial class NavButton : Button
     public static readonly DependencyProperty IsOpenProperty =
         DependencyProperty.Register(nameof(IsOpen), typeof(bool), typeof(NavButton), new PropertyMetadata(false, OnChanged));
 
+    public static readonly DependencyProperty IsExpandedProperty =
+        DependencyProperty.Register(nameof(IsExpanded), typeof(bool), typeof(NavButton), new PropertyMetadata(false, OnChanged));
+
     public static readonly DependencyProperty IsCompactProperty =
         DependencyProperty.Register(nameof(IsCompact), typeof(bool), typeof(NavButton), new PropertyMetadata(false, OnChanged));
 
@@ -60,6 +63,12 @@ public sealed partial class NavButton : Button
     {
         get => (bool)GetValue(IsOpenProperty);
         set => SetValue(IsOpenProperty, value);
+    }
+
+    public bool IsExpanded
+    {
+        get => (bool)GetValue(IsExpandedProperty);
+        set => SetValue(IsExpandedProperty, value);
     }
 
     public bool IsCompact
@@ -141,6 +150,7 @@ public sealed partial class NavButton : Button
         bool transitions = animate && Motion.Enabled;
         VisualStateManager.GoToState(this, NavMotion.EmphasisState(IsActive, IsOpen), transitions);
         VisualStateManager.GoToState(this, NavMotion.WidthState(IsCompact), transitions);
+        VisualStateManager.GoToState(this, NavMotion.FoldState(IsExpanded), transitions);
         VisualStateManager.GoToState(this, NavMotion.GuideState(HasGuide), false);
     }
 }

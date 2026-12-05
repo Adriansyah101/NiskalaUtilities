@@ -1,0 +1,415 @@
+<?xml version="1.0" encoding="utf-8"?>
+<UserControl
+    x:Class="Niskala.UI.Views.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:Niskala.UI.ViewModels"
+    xmlns:views="using:Niskala.UI.Views"
+    xmlns:services="using:Niskala.UI.Services">
+  <UserControl.Resources>
+    <DataTemplate x:Key="ReleaseSectionTemplate" x:DataType="vm:ReleaseSectionRow">
+      <StackPanel Spacing="8">
+        <TextBlock Text="{x:Bind Title}" Style="{StaticResource SectionLabelStyle}" Foreground="{ThemeResource NiskalaAccentBrush}"
+                   Visibility="{x:Bind services:Format.Visible(HasTitle)}" />
+        <ItemsControl ItemsSource="{x:Bind Items}" IsTabStop="False">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <StackPanel Spacing="6" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:ReleaseItemRow">
+              <Grid x:Name="ReleaseItem" Margin="{x:Bind Indent}" ColumnSpacing="8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="12" />
+                  <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Ellipse Width="5" Height="5" Margin="2,8,0,0" HorizontalAlignment="Left" VerticalAlignment="Top" Fill="{ThemeResource NiskalaAccentBrush}" />
+                <TextBlock Grid.Column="1" Text="{x:Bind Text}" TextWrapping="Wrap" LineHeight="20" IsTextSelectionEnabled="True" />
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </DataTemplate>
+  </UserControl.Resources>
+
+  <Grid Padding="28,4,28,20" RowSpacing="12">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="Auto" />
+      <RowDefinition Height="*" />
+    </Grid.RowDefinitions>
+
+    <StackPanel>
+      <TextBlock Text="{x:Bind ViewModel.S.NavSettings}" Style="{StaticResource PageTitleStyle}" />
+      <TextBlock Text="{x:Bind ViewModel.S.SettingsSubtitle}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+    </StackPanel>
+
+    <SelectorBar x:Name="SettingsTabBar" Grid.Row="1" SelectionChanged="OnTabChanged" AutomationProperties.Name="{x:Bind ViewModel.S.NavSettings}">
+      <SelectorBarItem x:Name="GeneralTab" Text="{x:Bind ViewModel.S.SettingsTabGeneral}">
+        <SelectorBarItem.Icon>
+          <FontIcon Glyph="&#xE713;" />
+        </SelectorBarItem.Icon>
+      </SelectorBarItem>
+      <SelectorBarItem x:Name="PowerTab" Text="{x:Bind ViewModel.S.SettingsTabPower}">
+        <SelectorBarItem.Icon>
+          <FontIcon Glyph="&#xEBA7;" />
+        </SelectorBarItem.Icon>
+      </SelectorBarItem>
+      <SelectorBarItem x:Name="IntegrationsTab" Text="{x:Bind ViewModel.S.SettingsTabIntegrations}">
+        <SelectorBarItem.Icon>
+          <FontIcon Glyph="&#xE72E;" />
+        </SelectorBarItem.Icon>
+      </SelectorBarItem>
+      <SelectorBarItem x:Name="UpdatesTab" Text="{x:Bind ViewModel.S.SettingsTabUpdates}">
+        <SelectorBarItem.Icon>
+          <FontIcon Glyph="&#xE895;" />
+        </SelectorBarItem.Icon>
+      </SelectorBarItem>
+    </SelectorBar>
+
+    <Grid x:Name="TabHost" Grid.Row="2">
+      <Grid x:Name="GeneralPanel" ColumnSpacing="14" Visibility="{x:Bind services:Format.Visible(ViewModel.IsGeneralTab), Mode=OneWay}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="1*" />
+          <ColumnDefinition Width="1*" />
+        </Grid.ColumnDefinitions>
+
+        <Border x:Name="AppearanceCard" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <StackPanel Spacing="2">
+              <TextBlock Text="{x:Bind ViewModel.S.SettingsAppearanceTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" />
+              <TextBlock Text="{x:Bind ViewModel.S.SettingsAppearanceHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+            <RadioButtons x:Name="ThemeChoice" Header="{x:Bind ViewModel.S.SettingsTheme}" MaxColumns="2" SelectedIndex="{x:Bind ViewModel.ThemeIndex, Mode=TwoWay}">
+              <RadioButton Content="{x:Bind ViewModel.S.SettingsThemeDark}" />
+              <RadioButton Content="{x:Bind ViewModel.S.SettingsThemeLight}" />
+            </RadioButtons>
+            <RadioButtons x:Name="LanguageChoice" Header="{x:Bind ViewModel.S.SettingsLanguage}" MaxColumns="2" SelectedIndex="{x:Bind ViewModel.LanguageIndex, Mode=TwoWay}">
+              <RadioButton Content="{x:Bind ViewModel.S.SettingsEnglish}" />
+              <RadioButton Content="{x:Bind ViewModel.S.SettingsIndonesian}" />
+            </RadioButtons>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Column="1" Spacing="12">
+          <Border x:Name="SafeModeCard" Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="{x:Bind ViewModel.S.SafeModeBehaviorTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" />
+              <ToggleSwitch x:Name="SafeModeSwitch" Header="{x:Bind ViewModel.S.SafeModeOpenDrivers}" IsOn="{x:Bind ViewModel.OpenDriversInSafeMode, Mode=TwoWay}" />
+              <TextBlock Text="{x:Bind ViewModel.S.SafeModeOpenDriversHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+          <Border x:Name="LocalDataCard" Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="8">
+              <TextBlock Text="{x:Bind ViewModel.S.LocalDataTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" />
+              <TextBlock Text="{x:Bind ViewModel.S.LocalDataHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+              <views:WrapPanel HorizontalSpacing="8" VerticalSpacing="6">
+                <Button x:Name="OpenLogsButton" Command="{x:Bind ViewModel.OpenLogsCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE9F9;" FontSize="13" />
+                    <TextBlock Text="{x:Bind ViewModel.S.OpenLogsFolder}" />
+                  </StackPanel>
+                </Button>
+                <Button x:Name="OpenBackupsButton" Command="{x:Bind ViewModel.OpenBackupsCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <FontIcon Glyph="&#xE81C;" FontSize="13" />
+                    <TextBlock Text="{x:Bind ViewModel.S.OpenBackupsFolder}" />
+                  </StackPanel>
+                </Button>
+              </views:WrapPanel>
+              <TextBlock Text="{x:Bind ViewModel.FolderError, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" Foreground="{ThemeResource NiskalaDangerBrush}" TextWrapping="Wrap"
+                         Visibility="{x:Bind services:Format.VisibleText(ViewModel.FolderError), Mode=OneWay}" />
+            </StackPanel>
+          </Border>
+        </StackPanel>
+      </Grid>
+
+      <Border x:Name="BatteryCard" Style="{StaticResource CardStyle}" VerticalAlignment="Top" Visibility="{x:Bind services:Format.Visible(ViewModel.IsPowerTab), Mode=OneWay}">
+        <Grid RowSpacing="12" ColumnSpacing="20">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1*" />
+            <ColumnDefinition Width="1.2*" />
+          </Grid.ColumnDefinitions>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+          <Grid Grid.ColumnSpan="2" ColumnSpacing="16">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Spacing="2">
+              <StackPanel Orientation="Horizontal" Spacing="10">
+                <TextBlock Text="{x:Bind ViewModel.S.BatteryTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" />
+                <ProgressRing IsActive="{x:Bind ViewModel.IsBatteryBusy, Mode=OneWay}" Width="16" Height="16" />
+              </StackPanel>
+              <TextBlock Text="{x:Bind ViewModel.S.BatterySubtitle}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+            <ToggleSwitch x:Name="LimitSwitch" Grid.Column="1" VerticalAlignment="Center" MinWidth="0" OnContent="{x:Bind ViewModel.S.BatterySwitch}"
+                          OffContent="{x:Bind ViewModel.S.BatterySwitch}" AutomationProperties.Name="{x:Bind ViewModel.S.BatterySwitch}"
+                          IsOn="{x:Bind ViewModel.IsLimitOn, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.CanControl, Mode=OneWay}" />
+          </Grid>
+
+          <Border Grid.Row="1" CornerRadius="8" Padding="16,12" Background="{ThemeResource NiskalaBackgroundBrush}" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="1"
+                  VerticalAlignment="Top">
+            <StackPanel x:Name="BatteryStatusPanel" Spacing="12">
+              <StackPanel Spacing="4">
+                <TextBlock Text="{x:Bind ViewModel.S.BatteryLevelLabel}" Style="{StaticResource SectionLabelStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.BatteryPercent, Mode=OneWay}" FontSize="24" FontWeight="SemiBold" />
+                <ProgressBar Maximum="100" Value="{x:Bind ViewModel.BatteryLevel, Mode=OneWay}" Visibility="{x:Bind services:Format.Visible(ViewModel.HasBattery), Mode=OneWay}" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Text="{x:Bind ViewModel.S.BatteryPowerLabel}" Style="{StaticResource SectionLabelStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.PowerText, Mode=OneWay}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              </StackPanel>
+              <StackPanel Spacing="4">
+                <TextBlock Text="{x:Bind ViewModel.S.BatteryModeLabel}" Style="{StaticResource SectionLabelStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.ModeText, Mode=OneWay}" FontWeight="SemiBold" TextWrapping="Wrap" />
+              </StackPanel>
+            </StackPanel>
+          </Border>
+
+          <StackPanel Grid.Row="1" Grid.Column="1" Spacing="12">
+            <StackPanel Spacing="4">
+              <TextBlock Text="{x:Bind ViewModel.StopText, Mode=OneWay}" FontWeight="SemiBold" />
+              <Slider x:Name="LimitSlider" Minimum="{x:Bind ViewModel.MinimumLimit}" Maximum="{x:Bind ViewModel.MaximumLimit}" StepFrequency="{x:Bind ViewModel.LimitStep}"
+                      TickFrequency="{x:Bind ViewModel.LimitStep}" TickPlacement="Outside" SnapsTo="StepValues" AutomationProperties.Name="{x:Bind ViewModel.StopText, Mode=OneWay}"
+                      Value="{x:Bind ViewModel.Limit, Mode=TwoWay}" IsEnabled="{x:Bind ViewModel.CanChooseLimit, Mode=OneWay}" />
+              <TextBlock Text="{x:Bind ViewModel.ResumeText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Spacing="6">
+              <TextBlock Text="{x:Bind ViewModel.S.BatteryPresetsLabel}" Style="{StaticResource SectionLabelStyle}" />
+              <views:WrapPanel x:Name="LimitPresets" HorizontalSpacing="6" VerticalSpacing="6">
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="0" Content="50%" Click="OnPresetClick" IsChecked="{x:Bind services:Format.Same(ViewModel.PresetIndex, 0), Mode=OneWay}"
+                              IsEnabled="{x:Bind ViewModel.CanChooseLimit, Mode=OneWay}" />
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="1" Content="55%" Click="OnPresetClick" IsChecked="{x:Bind services:Format.Same(ViewModel.PresetIndex, 1), Mode=OneWay}"
+                              IsEnabled="{x:Bind ViewModel.CanChooseLimit, Mode=OneWay}" />
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="2" Content="60%" Click="OnPresetClick" IsChecked="{x:Bind services:Format.Same(ViewModel.PresetIndex, 2), Mode=OneWay}"
+                              IsEnabled="{x:Bind ViewModel.CanChooseLimit, Mode=OneWay}" />
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="3" Content="65%" Click="OnPresetClick" IsChecked="{x:Bind services:Format.Same(ViewModel.PresetIndex, 3), Mode=OneWay}"
+                              IsEnabled="{x:Bind ViewModel.CanChooseLimit, Mode=OneWay}" />
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="4" Content="70%" Click="OnPresetClick" IsChecked="{x:Bind services:Format.Same(ViewModel.PresetIndex, 4), Mode=OneWay}"
+                              IsEnabled="{x:Bind ViewModel.CanChooseLimit, Mode=OneWay}" />
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="5" Content="75%" Click="OnPresetClick" IsChecked="{x:Bind services:Format.Same(ViewModel.PresetIndex, 5), Mode=OneWay}"
+                              IsEnabled="{x:Bind ViewModel.CanChooseLimit, Mode=OneWay}" />
+                <ToggleButton Style="{StaticResource ChipStyle}" Tag="6" Content="80%" Click="OnPresetClick" IsChecked="{x:Bind services:Format.Same(ViewModel.PresetIndex, 6), Mode=OneWay}"
+                              IsEnabled="{x:Bind ViewModel.CanChooseLimit, Mode=OneWay}" />
+              </views:WrapPanel>
+            </StackPanel>
+            <TextBlock Text="{x:Bind ViewModel.NoteText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+            <InfoBar Severity="Error" IsClosable="True" Message="{x:Bind ViewModel.BatteryError, Mode=OneWay}" IsOpen="{x:Bind services:Format.HasText(ViewModel.BatteryError), Mode=OneWay}" />
+            <InfoBar Severity="Success" IsClosable="True" Message="{x:Bind ViewModel.BatteryResult, Mode=OneWay}" IsOpen="{x:Bind services:Format.HasText(ViewModel.BatteryResult), Mode=OneWay}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+
+      <Grid x:Name="IntegrationsPanel" ColumnSpacing="14" Visibility="{x:Bind services:Format.Visible(ViewModel.IsIntegrationsTab), Mode=OneWay}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="1*" />
+          <ColumnDefinition Width="1*" />
+        </Grid.ColumnDefinitions>
+
+        <Border x:Name="ShellCard" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+          <StackPanel Spacing="10">
+            <TextBlock Text="{x:Bind ViewModel.S.IntegrationsShellTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" />
+            <StackPanel Spacing="2">
+              <ToggleSwitch x:Name="ExplorerMenuSwitch" Header="{x:Bind ViewModel.S.SettingTrackVerb}" IsOn="{x:Bind ViewModel.Tracker.ExplorerMenu, Mode=TwoWay}" />
+              <TextBlock Text="{x:Bind ViewModel.S.SettingTrackVerbHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+            <StackPanel Spacing="2">
+              <ToggleSwitch x:Name="WatchInstallersSwitch" Header="{x:Bind ViewModel.S.SettingInstallerWatch}" IsOn="{x:Bind ViewModel.Tracker.WatchInstallers, Mode=TwoWay}" />
+              <TextBlock Text="{x:Bind ViewModel.S.SettingInstallerWatchHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+          </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Column="1" Spacing="12">
+          <Border x:Name="GuardianCard" Style="{StaticResource CardStyle}">
+            <StackPanel Spacing="6">
+              <TextBlock Text="{x:Bind ViewModel.S.GuardianSafetyTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" />
+              <ToggleSwitch x:Name="RestorePointSwitch" Header="{x:Bind ViewModel.S.RestorePointDefault}" IsOn="{x:Bind ViewModel.RestorePointsByDefault, Mode=TwoWay}" />
+              <TextBlock Text="{x:Bind ViewModel.S.RestorePointDefaultHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+            </StackPanel>
+          </Border>
+          <Border x:Name="ExclusionsCard" Style="{StaticResource CardStyle}">
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Spacing="2">
+                <TextBlock Text="{x:Bind ViewModel.S.ExclusionsSummaryTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" TextWrapping="Wrap" />
+                <TextBlock x:Name="ExclusionsCount" Text="{x:Bind ViewModel.ExclusionsText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" />
+              </StackPanel>
+              <Button x:Name="ManageExclusionsButton" Grid.Column="1" VerticalAlignment="Center" Content="{x:Bind ViewModel.S.ExclusionsManage}" Command="{x:Bind ViewModel.ManageExclusionsCommand}" />
+            </Grid>
+          </Border>
+        </StackPanel>
+      </Grid>
+
+      <Grid x:Name="UpdatesPanel" ColumnSpacing="14" Visibility="{x:Bind services:Format.Visible(ViewModel.IsUpdatesTab), Mode=OneWay}">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="1*" MinWidth="280" MaxWidth="420" />
+          <ColumnDefinition Width="1.6*" />
+        </Grid.ColumnDefinitions>
+
+        <Border x:Name="UpdatesCard" Style="{StaticResource CardStyle}" VerticalAlignment="Top">
+          <StackPanel Spacing="12">
+            <TextBlock Text="{x:Bind ViewModel.S.SettingsUpdatesTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" ToolTipService.ToolTip="{x:Bind ViewModel.S.UpdateSubtitle}" />
+            <InfoBar Severity="Error" IsClosable="True" Message="{x:Bind ViewModel.Updates.Error, Mode=OneWay}" IsOpen="{x:Bind services:Format.HasText(ViewModel.Updates.Error), Mode=OneWay}" />
+            <InfoBar Severity="Success" IsClosable="True" Message="{x:Bind ViewModel.Updates.Result, Mode=OneWay}" IsOpen="{x:Bind services:Format.HasText(ViewModel.Updates.Result), Mode=OneWay}" />
+            <Grid x:Name="UpdateSummary" ColumnSpacing="16" RowSpacing="4">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="*" />
+              </Grid.ColumnDefinitions>
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+              <StackPanel Spacing="1">
+                <TextBlock Text="{x:Bind ViewModel.S.UpdateThisCopy}" Style="{StaticResource SectionLabelStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.Updates.CurrentVersion}" FontSize="20" FontWeight="SemiBold" />
+              </StackPanel>
+              <StackPanel Grid.Column="1" Spacing="1">
+                <TextBlock Text="{x:Bind ViewModel.S.UpdateLatestLabel}" Style="{StaticResource SectionLabelStyle}" />
+                <TextBlock Text="{x:Bind ViewModel.Updates.Latest, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" />
+              </StackPanel>
+              <TextBlock x:Name="CopyLine" Grid.Row="1" Grid.ColumnSpan="2" Text="{x:Bind ViewModel.Updates.Copy, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}"
+                         TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind ViewModel.Updates.Copy, Mode=OneWay}" />
+              <TextBlock x:Name="StatusLine" Grid.Row="2" Grid.ColumnSpan="2" Text="{x:Bind ViewModel.Updates.Status, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}"
+                         TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis" ToolTipService.ToolTip="{x:Bind ViewModel.Updates.Status, Mode=OneWay}" />
+            </Grid>
+            <views:WrapPanel x:Name="UpdateActions" HorizontalSpacing="8" VerticalSpacing="6">
+              <Button x:Name="CheckButton" Command="{x:Bind ViewModel.Updates.CheckCommand}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <FontIcon Glyph="&#xE895;" FontSize="13" />
+                  <TextBlock Text="{x:Bind ViewModel.S.UpdateCheck}" />
+                </StackPanel>
+              </Button>
+              <Button x:Name="ApplyButton" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.Updates.ApplyCommand}" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <FontIcon Glyph="&#xE896;" FontSize="13" />
+                  <TextBlock Text="{x:Bind ViewModel.Updates.ApplyLabel, Mode=OneWay}" />
+                </StackPanel>
+              </Button>
+              <Button x:Name="CancelUpdateButton" Content="{x:Bind ViewModel.S.Cancel}" Command="{x:Bind ViewModel.Updates.CancelCommand}" VerticalAlignment="Center" />
+              <ProgressRing IsActive="{x:Bind ViewModel.Updates.IsChecking, Mode=OneWay}" Width="18" Height="18" VerticalAlignment="Center" />
+            </views:WrapPanel>
+            <StackPanel Spacing="4" Visibility="{x:Bind services:Format.VisibleText(ViewModel.Updates.Progress), Mode=OneWay}">
+              <ProgressBar Maximum="100" Value="{x:Bind ViewModel.Updates.Percent, Mode=OneWay}" />
+              <TextBlock Text="{x:Bind ViewModel.Updates.Progress, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" TextTrimming="CharacterEllipsis" />
+            </StackPanel>
+            <ToggleSwitch x:Name="AutoCheckSwitch" MinWidth="0" OnContent="{x:Bind ViewModel.S.UpdateAutoCheck}" OffContent="{x:Bind ViewModel.S.UpdateAutoCheck}"
+                          AutomationProperties.Name="{x:Bind ViewModel.S.UpdateAutoCheck}" IsOn="{x:Bind ViewModel.Updates.AutoCheck, Mode=TwoWay}" />
+            <Rectangle Height="1" Fill="{ThemeResource NiskalaStrokeBrush}" />
+            <views:WrapPanel x:Name="AboutBlock" HorizontalSpacing="10" VerticalSpacing="2">
+              <TextBlock Text="{x:Bind ViewModel.S.AppTitle}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold" />
+              <TextBlock Text="{x:Bind ViewModel.S.AboutLicense}" Style="{StaticResource CaptionMutedStyle}" />
+              <TextBlock Text="{x:Bind ViewModel.S.AboutCopyright}" Style="{StaticResource CaptionMutedStyle}" />
+            </views:WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <Border x:Name="NotesCard" Grid.Column="1" Style="{StaticResource CardStyle}">
+          <Grid RowSpacing="10">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <Grid ColumnSpacing="12">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <TextBlock Text="{x:Bind ViewModel.S.UpdateNotesTitle}" Style="{StaticResource BodyStrongTextBlockStyle}" FontSize="16" VerticalAlignment="Center" />
+              <HyperlinkButton Grid.Column="1" Content="{x:Bind ViewModel.S.UpdateOpenPage}" Command="{x:Bind ViewModel.Updates.OpenPageCommand}"
+                               Visibility="{x:Bind services:Format.VisibleText(ViewModel.Updates.Page), Mode=OneWay}" />
+            </Grid>
+            <Border x:Name="NotesPanel" Grid.Row="1" CornerRadius="8" Background="{ThemeResource NiskalaBackgroundBrush}" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="1">
+              <Grid>
+                <ScrollViewer x:Name="NotesScroller" Padding="16,14" HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                  <StackPanel Spacing="16" Padding="0,0,8,0">
+                    <Border x:Name="LatestRelease" CornerRadius="8" Padding="18,16" Background="{ThemeResource NiskalaAccentSoftBrush}" BorderBrush="{ThemeResource NiskalaAccentBrush}"
+                            BorderThickness="1" Visibility="{x:Bind services:Format.Visible(ViewModel.Updates.ShowLatest), Mode=OneWay}">
+                      <StackPanel Spacing="16">
+                        <Grid ColumnSpacing="12">
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                          </Grid.ColumnDefinitions>
+                          <StackPanel Spacing="4">
+                            <TextBlock Text="{x:Bind ViewModel.S.UpdateLatestOnGitHub}" Style="{StaticResource SectionLabelStyle}" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                              <TextBlock Text="{x:Bind ViewModel.Updates.LatestCard.VersionText, Mode=OneWay}" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" />
+                              <Border Style="{StaticResource PillStyle}" Background="{ThemeResource NiskalaAccentBrush}" BorderThickness="0">
+                                <TextBlock Text="{x:Bind ViewModel.S.UpdateNewBadge}" Style="{StaticResource CaptionTextBlockStyle}" FontWeight="SemiBold"
+                                           Foreground="{ThemeResource TextOnAccentFillColorPrimaryBrush}" />
+                              </Border>
+                            </StackPanel>
+                          </StackPanel>
+                          <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.Updates.LatestCard.DateText, Mode=OneWay}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Bottom" />
+                        </Grid>
+                        <ItemsControl ItemsSource="{x:Bind ViewModel.Updates.LatestCard.Sections, Mode=OneWay}" ItemTemplate="{StaticResource ReleaseSectionTemplate}" IsTabStop="False">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                              <StackPanel Spacing="16" />
+                            </ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                        <TextBlock Text="{x:Bind ViewModel.Updates.LatestCard.EmptyText, Mode=OneWay}" Style="{StaticResource MutedTextStyle}"
+                                   Visibility="{x:Bind services:Format.VisibleText(ViewModel.Updates.LatestCard.EmptyText), Mode=OneWay}" />
+                      </StackPanel>
+                    </Border>
+
+                    <StackPanel x:Name="HistoryHeader" Spacing="12" Visibility="{x:Bind services:Format.Visible(ViewModel.Updates.ShowLatest), Mode=OneWay}">
+                      <Rectangle Height="1" Fill="{ThemeResource NiskalaStrokeBrush}" />
+                      <TextBlock Text="{x:Bind ViewModel.S.UpdateHistoryTitle}" Style="{StaticResource SectionLabelStyle}" />
+                    </StackPanel>
+
+                    <ItemsControl x:Name="HistoryList" ItemsSource="{x:Bind ViewModel.Updates.History}" IsTabStop="False">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <StackPanel Spacing="12" />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ReleaseCard">
+                          <Border CornerRadius="8" Padding="18,14" Background="{ThemeResource NiskalaSurfaceBrush}" BorderBrush="{ThemeResource NiskalaStrokeBrush}" BorderThickness="1">
+                            <StackPanel Spacing="14">
+                              <Grid ColumnSpacing="12">
+                                <Grid.ColumnDefinitions>
+                                  <ColumnDefinition Width="*" />
+                                  <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Text="{x:Bind VersionText}" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{x:Bind DateText}" Style="{StaticResource CaptionMutedStyle}" VerticalAlignment="Center" />
+                              </Grid>
+                              <ItemsControl ItemsSource="{x:Bind Sections}" ItemTemplate="{StaticResource ReleaseSectionTemplate}" IsTabStop="False">
+                                <ItemsControl.ItemsPanel>
+                                  <ItemsPanelTemplate>
+                                    <StackPanel Spacing="14" />
+                                  </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                              </ItemsControl>
+                            </StackPanel>
+                          </Border>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </StackPanel>
+                </ScrollViewer>
+                <TextBlock Text="{x:Bind ViewModel.S.UpdateNoNotes}" Style="{StaticResource MutedTextStyle}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{x:Bind services:Format.Collapsed(ViewModel.Updates.HasNotes), Mode=OneWay}" />
+              </Grid>
+            </Border>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+  </Grid>
+</UserControl>

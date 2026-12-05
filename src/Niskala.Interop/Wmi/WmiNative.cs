@@ -14,15 +14,34 @@ public static class WmiNative
     private const uint AuthorizationNone = 0;
     private const int Infinite = -1;
 
-    public static unsafe int TryInvoke(
+    public static int TryInvoke(
         string wmiNamespace,
         string className,
+        string method,
+        IReadOnlyList<KeyValuePair<string, object>> inputs,
+        IReadOnlyList<string> outputNames,
+        out Dictionary<string, object?> outputs) =>
+        TryInvokeOn(wmiNamespace, className, className, method, inputs, outputNames, out outputs);
+
+    public static string InstancePath(string className, string key, string value)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(className);
+        ArgumentException.ThrowIfNullOrEmpty(key);
+        ArgumentNullException.ThrowIfNull(value);
+        return $"{className}.{key}=\"{value.Replace(@"\", @"\\", StringComparison.Ordinal).Replace("\"", "\\\"", StringComparison.Ordinal)}\"";
+    }
+
+    public static unsafe int TryInvokeOn(
+        string wmiNamespace,
+        string className,
+        string objectPath,
         string method,
         IReadOnlyList<KeyValuePair<string, object>> inputs,
         IReadOnlyList<string> outputNames,
         out Dictionary<string, object?> outputs)
     {
         ArgumentException.ThrowIfNullOrEmpty(className);
+        ArgumentException.ThrowIfNullOrEmpty(objectPath);
         ArgumentException.ThrowIfNullOrEmpty(method);
         ArgumentNullException.ThrowIfNull(inputs);
         ArgumentNullException.ThrowIfNull(outputNames);
@@ -34,6 +53,7 @@ public static class WmiNative
         IWbemClassObject* arguments = null;
         IWbemClassObject* results = null;
         using SysFreeStringSafeHandle classText = PInvoke.SysAllocString(className);
+        using SysFreeStringSafeHandle pathText = PInvoke.SysAllocString(objectPath);
         using SysFreeStringSafeHandle methodText = PInvoke.SysAllocString(method);
         try
         {
@@ -69,7 +89,7 @@ public static class WmiNative
                 }
             }
 
-            services->ExecMethod(classText, methodText, 0, null, arguments, &results, null);
+            services->ExecMethod(pathText, methodText, 0, null, arguments, &results, null);
             foreach (string name in outputNames)
             {
                 outputs[name] = results is null ? null : Read(results, name);
@@ -232,6 +252,7 @@ public static class WmiNative
             return inner.vt switch
             {
                 VARENUM.VT_I4 => inner.Anonymous.lVal,
+                VARENUM.VT_UI4 => unchecked((int)inner.Anonymous.ulVal),
                 VARENUM.VT_I2 => (int)inner.Anonymous.iVal,
                 VARENUM.VT_UI1 => (int)inner.Anonymous.bVal,
                 VARENUM.VT_BOOL => inner.Anonymous.boolVal != VARIANT_BOOL.VARIANT_FALSE,

@@ -14,6 +14,7 @@ public enum PickerMatch
     DisplayIcon,
     ShortcutProduct,
     SteamAppId,
+    AppUserModelId,
 }
 
 public enum PickerTargetKind
@@ -22,6 +23,7 @@ public enum PickerTargetKind
     DesktopIcon,
     TrayIcon,
     File,
+    TaskbarButton,
 }
 
 public sealed record PickerHit(
@@ -80,6 +82,12 @@ public interface IShellSurfaces
     (int X, int Y) ToClient(nint window, int x, int y);
 
     ScreenRect ToScreen(nint window, ScreenRect client);
+
+    TaskbarButton? TaskbarButtonAt(int x, int y);
+
+    IReadOnlyList<ShortcutTarget> PinnedShortcuts();
+
+    string? KnownFolder(Guid folder);
 }
 
 public sealed class SystemShellSurfaces : IShellSurfaces
@@ -99,6 +107,12 @@ public sealed class SystemShellSurfaces : IShellSurfaces
     public (int X, int Y) ToClient(nint window, int x, int y) => WindowNative.ToClient(window, x, y);
 
     public ScreenRect ToScreen(nint window, ScreenRect client) => WindowNative.ToScreen(window, client);
+
+    public TaskbarButton? TaskbarButtonAt(int x, int y) => TaskbarAutomation.ButtonAt(x, y);
+
+    public IReadOnlyList<ShortcutTarget> PinnedShortcuts() => TaskbarAutomation.PinnedShortcuts();
+
+    public string? KnownFolder(Guid folder) => KnownFolders.Find(folder);
 }
 
 public sealed class WindowPicker(IWindowProbe probe, IShellSurfaces surfaces, int skippedProcessId)
@@ -107,6 +121,8 @@ public sealed class WindowPicker(IWindowProbe probe, IShellSurfaces surfaces, in
     private IReadOnlyList<DesktopItem> _items = [];
     private TraySnapshot? _tray;
     private string? _trayClass;
+    private IReadOnlyList<ShortcutTarget>? _pins;
+    private TaskbarButton? _button;
 
     public WindowPicker(IWindowProbe probe, int skippedProcessId)
         : this(probe, SystemShellSurfaces.Instance, skippedProcessId)
@@ -122,9 +138,12 @@ public sealed class WindowPicker(IWindowProbe probe, IShellSurfaces surfaces, in
     {
         _desktop = surfaces.DesktopIcons();
         _items = surfaces.DesktopItems();
+        _pins = null;
     }
 
     public IReadOnlyList<ScreenRect> OverflowButtons => _tray?.OverflowButtons ?? [];
+
+    public Func<Func<TaskbarButton?>, TaskbarButton?>? HitTestGate { get; set; }
 
     public WindowInfo? WindowAt(int x, int y) =>
         ZOrderHitTest.Pick(probe.ZOrder(), x, y, skippedProcessId) is { } window ? probe.Describe(window) : null;
@@ -141,13 +160,30 @@ public sealed class WindowPicker(IWindowProbe probe, IShellSurfaces surfaces, in
                 _trayClass = tray.ClassName;
             }
 
-            return _tray.Icons.FirstOrDefault(i => i.Bounds.Contains(x, y)) is { Owner: not 0 } icon
-                ? Identify(new WindowInfo(icon.Owner, icon.ProcessId, tray.ClassName, string.Empty, icon.Bounds), apps) with { Kind = PickerTargetKind.TrayIcon }
+            if (_tray.Icons.FirstOrDefault(i => i.Bounds.Contains(x, y)) is { Owner: not 0 } icon)
+            {
+                return Identify(new WindowInfo(icon.Owner, icon.ProcessId, tray.ClassName, string.Empty, icon.Bounds), apps) with { Kind = PickerTargetKind.TrayIcon };
+            }
+
+            return TaskbarAutomation.IsTaskbarClass(tray.ClassName) && TaskbarButtonAt(x, y) is { } button
+                ? TaskbarPinnedResolver.Resolve(button, _pins ??= surfaces.PinnedShortcuts(), apps, surfaces.KnownFolder) with { Window = tray.Handle.ToInt64(), WindowClass = tray.ClassName }
                 : Identify(tray, apps);
         }
 
         _trayClass = null;
+        _button = null;
         return window is { } shown && !DesktopIcons.IsDesktopClass(shown.ClassName) ? Identify(shown, apps) : DesktopIconAt(x, y, apps);
+    }
+
+    private TaskbarButton? TaskbarButtonAt(int x, int y)
+    {
+        if (_button is { } last && last.Bounds.Contains(x, y))
+        {
+            return last;
+        }
+
+        _button = HitTestGate is { } gate ? gate(() => surfaces.TaskbarButtonAt(x, y)) : surfaces.TaskbarButtonAt(x, y);
+        return _button;
     }
 
     public PickerHit Identify(WindowInfo window, IReadOnlyList<InstalledApp> apps)

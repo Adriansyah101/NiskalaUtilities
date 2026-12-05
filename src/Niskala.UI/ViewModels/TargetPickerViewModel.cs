@@ -114,6 +114,7 @@ public sealed partial class TargetPickerViewModel : ObservableObject
             return;
         }
 
+        _picker.HitTestGate = probe => _overlay is { } overlay ? overlay.WithoutHitTest(probe) : probe();
         _overlay.Moved += OnMoved;
         _overlay.Picked += OnPicked;
         _overlay.Cancelled += Stop;
@@ -122,6 +123,21 @@ public sealed partial class TargetPickerViewModel : ObservableObject
     }
 
     private bool CanStart() => !IsPicking;
+
+    public static bool IsDroppable(string? path) =>
+        !string.IsNullOrWhiteSpace(path) && Path.GetExtension(path).ToUpperInvariant() is ".EXE" or ".LNK" or ".URL";
+
+    public async Task DropAsync(IReadOnlyList<string> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        if (IsPicking || files.FirstOrDefault(IsDroppable) is not { } file)
+        {
+            return;
+        }
+
+        IReadOnlyList<InstalledApp> apps = _services.Apps.Inventory;
+        await ShowResultAsync(await Task.Run(() => TargetResolver.FromFile(file, apps)));
+    }
 
     [RelayCommand]
     private async Task BrowseAsync()

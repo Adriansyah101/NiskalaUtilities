@@ -18,7 +18,18 @@ public static class Program
             return ScheduledRun.Execute(ScheduledMaintenance.PolicyFrom(args));
         }
 
-        XamlGeneratedProgram.XamlGeneratedMain();
+        WinRT.ComWrappersSupport.InitializeComWrappers();
+        if (LaunchRouting.ForwardOrRegister(args))
+        {
+            return 0;
+        }
+
+        Microsoft.UI.Xaml.Application.Start(_ =>
+        {
+            var context = new Microsoft.UI.Dispatching.DispatcherQueueSynchronizationContext(Microsoft.UI.Dispatching.DispatcherQueue.GetForCurrentThread());
+            SynchronizationContext.SetSynchronizationContext(context);
+            App.XamlGeneratedCreateApplicationInstance();
+        });
         return 0;
     }
 }

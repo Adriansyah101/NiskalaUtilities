@@ -94,7 +94,7 @@ public sealed class UninstallFlowTests
         Assert.False(nav.IsUnlocked);
         Assert.False(nav.Select(Section.Repair));
         Assert.False(nav.Select(Section.History));
-        Assert.False(nav.Select(Section.Updates));
+        Assert.False(nav.Select(Section.Settings));
         Assert.True(nav.Select(Section.Apps));
         Assert.Equal(Section.Apps, nav.Selected);
         Assert.Equal(0, shown);

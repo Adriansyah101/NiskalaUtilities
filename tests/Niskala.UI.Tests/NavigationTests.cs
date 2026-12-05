@@ -14,17 +14,17 @@ public sealed class NavigationTests
         Assert.Equal([Section.Apps, Section.Tracker, Section.Picker], Pages(nav, NavGroup.Apps));
         Assert.Equal([Section.QuickScan, Section.SelectiveClean, Section.Registry], Pages(nav, NavGroup.Cleaning));
         Assert.Equal([Section.Resources, Section.Suspend], Pages(nav, NavGroup.Performance));
-        Assert.Equal([Section.Drives, Section.Repair, Section.History], Pages(nav, NavGroup.Maintenance));
+        Assert.Equal([Section.Drives, Section.Repair, Section.DisplayDrivers, Section.History], Pages(nav, NavGroup.Maintenance));
     }
 
     [Fact]
-    public void Every_section_has_one_place_and_only_Updates_sits_outside_a_category()
+    public void Every_section_has_one_place_and_only_Settings_sits_outside_a_category()
     {
         var nav = new NavigationViewModel();
 
         Assert.Equal(Enum.GetValues<Section>().Order(), nav.Pages.Select(p => p.Section).Order());
-        Assert.Equal([Section.Updates], nav.Pages.Where(p => p.Category is null).Select(p => p.Section));
-        Assert.Null(nav.Updates.Category);
+        Assert.Equal([Section.Settings], nav.Pages.Where(p => p.Category is null).Select(p => p.Section));
+        Assert.Null(nav.Settings.Category);
     }
 
     [Fact]
@@ -152,15 +152,15 @@ public sealed class NavigationTests
     }
 
     [Fact]
-    public void Updates_clears_every_category_highlight_but_leaves_them_open()
+    public void Settings_clears_every_category_highlight_but_leaves_them_open()
     {
         var nav = new NavigationViewModel();
         nav.Select(Section.Suspend);
 
-        nav.Select(Section.Updates);
+        nav.Select(Section.Settings);
 
-        Assert.True(nav.Updates.IsSelected);
-        Assert.Equal([Section.Updates], nav.Pages.Where(p => p.IsSelected).Select(p => p.Section));
+        Assert.True(nav.Settings.IsSelected);
+        Assert.Equal([Section.Settings], nav.Pages.Where(p => p.IsSelected).Select(p => p.Section));
         Assert.DoesNotContain(nav.Categories, c => c.IsActive);
         Assert.Equal([NavGroup.Apps, NavGroup.Performance], nav.Categories.Where(c => c.IsExpanded).Select(c => c.Group));
     }
@@ -195,16 +195,18 @@ public sealed class NavigationTests
     }
 
     [Fact]
-    public void The_chevron_points_up_only_while_the_category_is_open()
+    public void The_chevron_turns_up_only_while_the_category_is_open()
     {
         var nav = new NavigationViewModel();
         NavCategory apps = Category(nav, NavGroup.Apps);
-        string open = apps.Chevron;
+        string open = NavMotion.FoldState(apps.IsExpanded);
 
         nav.Toggle(apps);
 
-        Assert.NotEqual(open, apps.Chevron);
-        Assert.Equal(Category(nav, NavGroup.Cleaning).Chevron, apps.Chevron);
+        Assert.NotEqual(open, NavMotion.FoldState(apps.IsExpanded));
+        Assert.Equal(NavMotion.FoldState(Category(nav, NavGroup.Cleaning).IsExpanded), NavMotion.FoldState(apps.IsExpanded));
+        Assert.Equal(NavMotion.UnfoldedAngle, NavMotion.ChevronAngle(true));
+        Assert.Equal(NavMotion.FoldedAngle, NavMotion.ChevronAngle(false));
     }
 
     [Theory]

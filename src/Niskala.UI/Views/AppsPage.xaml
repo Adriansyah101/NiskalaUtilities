@@ -35,6 +35,8 @@
             <ColumnDefinition Width="2*" MinWidth="160" MaxWidth="300" />
             <ColumnDefinition Width="Auto" />
             <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="Auto" />
           </Grid.ColumnDefinitions>
           <StackPanel VerticalAlignment="Center">
             <TextBlock Text="{x:Bind ViewModel.S.AppsTitle}" Style="{StaticResource PageTitleStyle}" />
@@ -51,7 +53,37 @@
               </MenuFlyout>
             </DropDownButton.Flyout>
           </DropDownButton>
-          <Button Grid.Column="3" VerticalAlignment="Center" Command="{x:Bind ViewModel.LoadCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.S.Refresh}">
+          <Button Grid.Column="3" VerticalAlignment="Center" Click="OnExportClick" ToolTipService.ToolTip="{x:Bind ViewModel.S.ExportTitle}">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <FontIcon Glyph="&#xEDE1;" FontSize="14" />
+              <TextBlock Text="{x:Bind ViewModel.S.Export}" />
+            </StackPanel>
+          </Button>
+          <Button x:Name="ViewOptionsButton" AutomationProperties.Name="{x:Bind ViewModel.S.ViewOptions}" Grid.Column="4" VerticalAlignment="Center">
+            <Grid>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <FontIcon Glyph="&#xE713;" FontSize="14" />
+                <TextBlock Text="{x:Bind ViewModel.S.ViewOptions}" />
+              </StackPanel>
+            </Grid>
+            <Button.Flyout>
+              <Flyout Placement="BottomEdgeAlignedRight">
+                <StackPanel x:Name="ViewOptionsPanel" Spacing="12" MinWidth="300" MaxWidth="420">
+                  <TextBlock Text="{x:Bind ViewModel.S.ViewOptions}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                  <TextBlock Text="{x:Bind ViewModel.S.AppsSourcesTitle}" Style="{StaticResource SectionLabelStyle}" />
+                  <CheckBox x:Name="RegistrySource" Content="{x:Bind ViewModel.S.SourceRegistry}" IsChecked="{x:Bind ViewModel.ShowRegistryApps, Mode=TwoWay}" />
+                  <CheckBox x:Name="MsiSource" Content="{x:Bind ViewModel.S.SourceMsi}" IsChecked="{x:Bind ViewModel.ShowMsiApps, Mode=TwoWay}" />
+                  <CheckBox x:Name="StoreSource" Content="{x:Bind ViewModel.S.SourceStore}" IsChecked="{x:Bind ViewModel.ShowStoreApps, Mode=TwoWay}" />
+                  <Rectangle Height="1" Fill="{ThemeResource NiskalaStrokeBrush}" />
+                  <StackPanel Spacing="2">
+                    <ToggleSwitch x:Name="MeasureFoldersSwitch" Header="{x:Bind ViewModel.S.MeasureFolders}" IsOn="{x:Bind ViewModel.MeasureFolders, Mode=TwoWay}" />
+                    <TextBlock Text="{x:Bind ViewModel.S.MeasureFoldersHint}" Style="{StaticResource CaptionMutedStyle}" TextWrapping="Wrap" />
+                  </StackPanel>
+                </StackPanel>
+              </Flyout>
+            </Button.Flyout>
+          </Button>
+          <Button Grid.Column="5" VerticalAlignment="Center" Command="{x:Bind ViewModel.LoadCommand}" ToolTipService.ToolTip="{x:Bind ViewModel.S.Refresh}">
             <FontIcon Glyph="&#xE72C;" FontSize="14" />
           </Button>
         </Grid>
@@ -81,6 +113,12 @@
             <ToggleButton Style="{StaticResource ChipStyle}" Tag="Broken" Click="OnChipClick" IsChecked="{x:Bind ViewModel.IsBroken, Mode=OneWay}">
               <TextBlock><Run Text="{x:Bind ViewModel.S.FilterBroken}" /> <Run Text="{x:Bind ViewModel.CountBroken, Mode=OneWay}" Foreground="{ThemeResource NiskalaFaintBrush}" /></TextBlock>
             </ToggleButton>
+            <ToggleButton Style="{StaticResource ChipStyle}" Tag="Games" Click="OnChipClick" IsChecked="{x:Bind ViewModel.IsGames, Mode=OneWay}">
+              <TextBlock><Run Text="{x:Bind ViewModel.S.FilterGames}" /> <Run Text="{x:Bind ViewModel.CountGames, Mode=OneWay}" Foreground="{ThemeResource NiskalaFaintBrush}" /></TextBlock>
+            </ToggleButton>
+            <ToggleButton Style="{StaticResource ChipStyle}" Tag="Tracked" Click="OnChipClick" IsChecked="{x:Bind ViewModel.IsTracked, Mode=OneWay}">
+              <TextBlock><Run Text="{x:Bind ViewModel.S.FilterTracked}" /> <Run Text="{x:Bind ViewModel.CountTracked, Mode=OneWay}" Foreground="{ThemeResource NiskalaFaintBrush}" /></TextBlock>
+            </ToggleButton>
           </StackPanel>
           <Button Grid.Column="1" VerticalAlignment="Center" Content="{x:Bind ViewModel.S.ClearSelection}" Command="{x:Bind ViewModel.ClearChecksCommand}"
                   Visibility="{x:Bind services:Format.Visible(ViewModel.HasChecked), Mode=OneWay}" />
@@ -93,8 +131,12 @@
           </Button>
         </Grid>
 
-        <InfoBar Grid.Row="2" Severity="Error" IsClosable="True" Message="{x:Bind ViewModel.Error, Mode=OneWay}"
-                 IsOpen="{x:Bind services:Format.HasText(ViewModel.Error), Mode=OneWay}" />
+        <StackPanel Grid.Row="2" Spacing="8">
+          <InfoBar Severity="Error" IsClosable="True" Message="{x:Bind ViewModel.Error, Mode=OneWay}"
+                   IsOpen="{x:Bind services:Format.HasText(ViewModel.Error), Mode=OneWay}" />
+          <InfoBar Severity="Success" IsClosable="True" Message="{x:Bind ViewModel.Notice, Mode=OneWay}"
+                   IsOpen="{x:Bind services:Format.HasText(ViewModel.Notice), Mode=OneWay}" />
+        </StackPanel>
 
         <Border Grid.Row="3" Style="{StaticResource CardStyle}" Padding="4" CornerRadius="10,10,0,0" BorderThickness="1,1,1,0">
           <Grid>
@@ -102,7 +144,37 @@
                       ItemClick="{x:Bind ViewModel.OnItemClick}" ContainerContentChanging="OnContainerContentChanging">
               <ListView.ItemTemplate>
                 <DataTemplate x:DataType="vm:AppItem">
-                  <Grid Height="58" ColumnSpacing="14" Padding="6,0">
+                  <Grid Height="58" ColumnSpacing="14" Padding="6,0" Background="Transparent">
+                    <Grid.ContextFlyout>
+                      <MenuFlyout>
+                        <MenuFlyoutItem Text="{x:Bind services:Strings.Current.Uninstall}" Click="OnMenuUninstall" IsEnabled="{x:Bind CanBatch}">
+                          <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE74D;" />
+                          </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="{x:Bind services:Strings.Current.Force}" Click="OnMenuForce" IsEnabled="{x:Bind CanForce}">
+                          <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE945;" />
+                          </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="{x:Bind services:Strings.Current.MenuModify}" Click="OnMenuModify" IsEnabled="{x:Bind CanModify}">
+                          <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE90F;" />
+                          </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutSeparator />
+                        <MenuFlyoutItem Text="{x:Bind services:Strings.Current.MenuOpenFolder}" Click="OnMenuFolder" IsEnabled="{x:Bind HasInstallFolder}">
+                          <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE838;" />
+                          </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                        <MenuFlyoutItem Text="{x:Bind services:Strings.Current.MenuOpenRegistry}" Click="OnMenuRegistry" IsEnabled="{x:Bind HasRegistryKey}">
+                          <MenuFlyoutItem.Icon>
+                            <FontIcon Glyph="&#xE74C;" />
+                          </MenuFlyoutItem.Icon>
+                        </MenuFlyoutItem>
+                      </MenuFlyout>
+                    </Grid.ContextFlyout>
                     <Grid.ColumnDefinitions>
                       <ColumnDefinition Width="32" />
                       <ColumnDefinition Width="40" />
@@ -121,7 +193,17 @@
                       <Image Source="{x:Bind Icon, Mode=OneWay}" Width="32" Height="32" />
                     </Grid>
                     <StackPanel Grid.Column="2" VerticalAlignment="Center">
-                      <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="{x:Bind Name}" Style="{StaticResource BodyStrongTextBlockStyle}" TextTrimming="CharacterEllipsis" />
+                        <Border Style="{StaticResource PillStyle}" Padding="6,0" VerticalAlignment="Center" Visibility="{x:Bind services:Format.Visible(IsTracked), Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind services:Strings.Current.TrackedHint}">
+                          <TextBlock Text="{x:Bind services:Strings.Current.TrackedBadge}" Style="{StaticResource CaptionMutedStyle}" Foreground="{ThemeResource NiskalaAccentBrush}" />
+                        </Border>
+                        <Border Style="{StaticResource PillStyle}" Padding="6,0" VerticalAlignment="Center" Visibility="{x:Bind services:Format.Visible(HasStartup), Mode=OneWay}"
+                                ToolTipService.ToolTip="{x:Bind services:Strings.Current.StartupBadgeHint}">
+                          <TextBlock Text="{x:Bind services:Strings.Current.StartupBadge}" Style="{StaticResource CaptionMutedStyle}" />
+                        </Border>
+                      </StackPanel>
                       <TextBlock Text="{x:Bind Subtitle}" Style="{StaticResource CaptionMutedStyle}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                     <Border Grid.Column="3" Style="{StaticResource PillStyle}" HorizontalAlignment="Left">

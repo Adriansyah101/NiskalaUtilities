@@ -47,13 +47,13 @@ Windows 10 and 11 (x64, ARM64) · English & Bahasa Indonesia · Dark & Light The
 
 | File | What it is |
 |---|---|
-| `NiskalaUtilities-Setup-v0.3.6-win-x64.exe` | The official installer for 64-bit Windows 10 and 11 PCs (Intel / AMD), with a Start menu shortcut and an optional desktop shortcut. |
+| `NiskalaUtilities-Setup-v0.4.0-win-x64.exe` | The official installer for 64-bit Windows 10 and 11 PCs (Intel / AMD), with a Start menu shortcut and an optional desktop shortcut. |
 | `SHA256SUMS.txt` | The SHA-256 checksum of the installer, to verify that your download is the published file. |
 
 Compare the hash with the line in `SHA256SUMS.txt`:
 
 ```powershell
-(Get-FileHash .\NiskalaUtilities-Setup-v0.3.6-win-x64.exe -Algorithm SHA256).Hash
+(Get-FileHash .\NiskalaUtilities-Setup-v0.4.0-win-x64.exe -Algorithm SHA256).Hash
 ```
 
 > [!NOTE]
@@ -77,9 +77,9 @@ Compare the hash with the line in `SHA256SUMS.txt`:
 ## In Your Language
 
 Niskala Utilities speaks **English** and **Bahasa Indonesia**, completely: every page, dialog,
-button, banner and System Repair explanation. Switch with one click on the language button at the
-bottom left of the sidebar; the theme button next to it switches between the **Dark** and the
-**Light** theme just as fast, and both choices are remembered.
+button, banner and System Repair explanation. Switch with one click under **Settings** at the
+bottom left of the sidebar, where the theme choice between **Dark** and **Light** sits too; both
+apply at once and are remembered.
 
 ## Screenshots
 
@@ -93,17 +93,18 @@ bottom left of the sidebar; the theme button next to it switches between the **D
 
 | Module | What it does for you |
 |---|---|
-| **Apps & Uninstaller** | Every desktop program and Store app in one list with icons, sizes and filters. Uninstall in six steps with a leftover review, plus Force Remove, Batch Remove and direct removal of Steam games. |
-| **Install Tracker** | Records an installer with a kernel trace of its process tree, so uninstalling later rolls back exactly what it created and changed. |
-| **Target Picker** | Point at a window, desktop icon or tray icon to name the program behind it, then uninstall it, stop it, disable it at startup or open its folder. |
+| **Apps & Uninstaller** | Every desktop program and Store app in one list with icons, sizes and filters for games and tracked installs. Uninstall in six steps with a leftover review, plus Force Remove, Batch Remove, Modify / Repair and direct removal of Steam games. A right-click menu opens the install folder or the registry key, a Startup badge marks programs that start with Windows, and the list exports to CSV, JSON or HTML. |
+| **Install Tracker** | Records an installer with a kernel trace of its process tree, so uninstalling later rolls back exactly what it created and changed, and the leftover scan picks up what the log missed. Start it from the Explorer menu of any .exe or .msi file, or from the prompt that appears when a new installer runs from Downloads. Search and filter chips narrow the recorded changes. |
+| **Target Picker** | Point at a window, desktop icon, tray icon or pinned taskbar button, or drop a shortcut or program file on it, to name the program behind it, then uninstall it, stop it, disable it at startup or open its folder. |
 | **Quick Scan & Selective Clean** | One scan for system junk, browser caches and heavy startup items, or exactly the rules you pick. Open browsers are left alone and a restore point comes first. |
 | **Registry Integrity** | Finds file types, shared files, COM classes, firewall rules and services that point at missing programs, and repairs them with a backup. |
 | **Resource Control** | Startup entries, third-party services, scheduled tasks and context-menu handlers with a boot-impact estimate and one switch each. |
 | **Process Suspend** | Freezes, throttles with efficiency mode or caps the CPU of idle background programs, and resumes them even after a restart of Niskala. |
 | **Drive Optimizer** | Defragments hard disks with speed zones and a clickable cluster map that also marks folder and paging blocks, picks a method per drive with clear badges and a one-line reason, reads S.M.A.R.T. health also through USB bridges and warns about it in the drive table, saves HTML or JSON reports, queues several drives, runs on a weekly, monthly or idle schedule (only on mains power and above a fragmentation threshold if you like) and sends only TRIM to SSDs. |
+| **Display Driver Cleaner** | Removes the NVIDIA, AMD, Intel or Qualcomm display driver, or only its shader caches, then restarts, shuts down or stays put. It suggests a one-time Safe Mode start that reopens Niskala on this page and switches itself back, has per-vendor options and can stop Windows Update from installing a driver again. |
 | **System Repair** | Windows' own repair tools from a fixed, safe list, with live progress, a console-like log and plain explanations of failures. |
 | **History & Backups** | Every removal, clean, registry repair and switch is a journaled transaction; restore what can come back with one click. |
-| **Updates** | Checks GitHub for a new release, shows its notes apart from the installed version history, verifies its SHA-256 checksum and installs it in place. |
+| **Settings** | Four tabs: General (theme, language, Safe Mode start, local data folders), Power & Battery, Integrations & Safety (Explorer menu, installer prompt, restore-point default, Registry Integrity exclusions) and Updates & About. The charge limit stops charging at 50% to 80% where the laptop firmware takes a custom level, or turns on the firmware's own conservation mode (a level set by the manufacturer) where that is all it offers, shows the battery level and power state live and is sent again each time Niskala opens. Updates checks GitHub for a new release, shows its notes apart from the installed version history, verifies its SHA-256 checksum and installs it in place. |
 
 ## Security & Architecture
 

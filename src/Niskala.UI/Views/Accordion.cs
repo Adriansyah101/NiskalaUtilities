@@ -18,6 +18,7 @@ public sealed partial class Accordion : UserControl
     {
         Visibility = Visibility.Collapsed;
         IsTabStop = false;
+        HorizontalContentAlignment = HorizontalAlignment.Stretch;
         SizeChanged += (_, _) => Clip = new RectangleGeometry { Rect = new Rect(0, 0, ActualWidth, ActualHeight) };
     }
 
@@ -31,21 +32,16 @@ public sealed partial class Accordion : UserControl
 
     private void Slide(bool expanded)
     {
+        bool inFlight = _motion is not null;
         bool shown = Visibility == Visibility.Visible;
         double from = shown ? ActualHeight : 0;
         double fade = shown ? Opacity : 0;
         _motion?.Stop();
         _motion = null;
 
-        double natural = 0;
-        if (Content is UIElement content)
-        {
-            content.Measure(new Size(ActualWidth > 0 ? ActualWidth : double.PositiveInfinity, double.PositiveInfinity));
-            natural = content.DesiredSize.Height;
-        }
-
+        double natural = NaturalHeight();
         double to = NavMotion.AccordionTarget(expanded, natural);
-        TimeSpan duration = NavMotion.Remaining(from, to, natural, NavMotion.Accordion, IsLoaded && Motion.Enabled);
+        TimeSpan duration = NavMotion.Interrupt(inFlight, NavMotion.Remaining(from, to, natural, NavMotion.Accordion, IsLoaded && Motion.Enabled));
         if (duration == TimeSpan.Zero)
         {
             Settle(expanded);
@@ -69,6 +65,27 @@ public sealed partial class Accordion : UserControl
         };
         _motion = motion;
         motion.Begin();
+    }
+
+    private double NaturalHeight()
+    {
+        if (Content is not UIElement content)
+        {
+            return 0;
+        }
+
+        content.Measure(new Size(AvailableWidth(), double.PositiveInfinity));
+        return content.DesiredSize.Height;
+    }
+
+    private double AvailableWidth()
+    {
+        if (ActualWidth > 0)
+        {
+            return ActualWidth;
+        }
+
+        return Parent is FrameworkElement { ActualWidth: > 0 } parent ? Math.Max(0, parent.ActualWidth - Margin.Left - Margin.Right) : double.PositiveInfinity;
     }
 
     private void Settle(bool expanded)
